@@ -8,13 +8,14 @@
 <meta name="theme-color" content="#08202f">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="lib/maplibre-gl.css">
-<link rel="stylesheet" href="css/site.css?my4v11ca">
+<link rel="stylesheet" href="css/site.css?my4vc0gl">
 </head>
 <body>
 <div id="map"></div>
 <canvas id="air" aria-hidden="true"></canvas>
 <canvas id="scene"></canvas>
 <div id="veil"></div>
+<div hidden><i id="chart"></i><i id="sofa"></i><i id="say"></i></div>
 <div id="wait" role="status" aria-label="Загрузка"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M31 8v34M31 8c12 8 16 20 17 32H31M27 16c-7 7-10 15-11 24h11"/><path d="M8 47h48l-7 9H15z"/></svg></div>
 
 <header>
@@ -31,6 +32,7 @@
   <button id="vOut" class="on" aria-label="Вид со стороны"><svg viewBox="0 0 24 24"><path d="M12 3v12M12 4c4 3 6 6 6.500 10H12M9.500 7C7 9.500 6 12 5.500 14h4M4 18h16l-2.500 3h-11z"/></svg></button>
   <button id="vMe" aria-label="Глазами рулевого"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/><path d="M12 1v8.500M12 14.500V23M1 12h8.500M14.500 12H23"/></svg></button>
   <button id="vMate" aria-label="Глазами Сергея"><svg viewBox="0 0 24 24"><path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="vCabin" aria-label="Каюта"><svg viewBox="0 0 24 24"><path d="M3 18V7M3 15h18M21 18v-4a3 3 0 0 0-3-3H10v4"/><circle cx="6.500" cy="11.500" r="1.800"/></svg></button>
   <button id="bSound" class="on" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg></button>
 </nav>
 
@@ -47,8 +49,8 @@
 </footer>
 <div id="fail" hidden role="alert"><p>Не получилось открыть вид. Проверьте интернет и попробуйте ещё раз.</p><button id="again">Ещё раз</button></div>
 <script src="lib/maplibre-gl.js"></script>
-<script src="js/voyage.js?my4v11ca"></script>
-<script src="js/tiles.js?my4v11ca"></script>
-<script src="js/main.js?my4v11ca"></script>
+<script src="js/voyage.js?my4vc0gl"></script>
+<script src="js/tiles.js?my4vc0gl"></script>
+<script src="js/main.js?my4vc0gl"></script>
 </body>
 </html>

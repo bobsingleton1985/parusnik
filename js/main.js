@@ -103,14 +103,14 @@
   }
 
   // ---------- борт ----------
-  const ORDER = ['world', 'physics', 'sky', 'water', 'spray', 'talk', 'acts', 'face', 'man', 'deck', 'crew', 'skipper', 'boat', 'lines', 'watch', 'lookout', 'quality', 'foley', 'sound', 'onboard', 'game'];
-  const put = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4v11ca'; s.async = false; s.onload = ok; s.onerror = () => no(new Error(u)); document.head.append(s); });
-  let boarding = false;
+  const ORDER = ['world', 'physics', 'sky', 'water', 'spray', 'talk', 'acts', 'face', 'man', 'deck', 'crew', 'skipper', 'boat', 'lines', 'watch', 'lookout', 'quality', 'foley', 'sound', 'onboard', 'saloon', 'game'];
+  const put = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4vc0gl'; s.async = false; s.onload = ok; s.onerror = () => no(new Error(u)); document.head.append(s); });
+  let boarding = false, seen = null;
   async function board() {
     if (boarding) return; boarding = true; document.body.classList.add('boarding'); $('fail').hidden = true;
     let ac = trip?.ac || null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { }
     try {
-      if (!trip) { await Promise.all([put('js/game/three.js'), ...ORDER.map(n => put(`js/game/${n}.js`)), put('js/places.js'), put('js/shore.js'), put('js/trip.js')]); trip = Trip.make($('scene'), voy); if (ac) { trip.ac = ac; trip.deckSound = new DeckSound(ac, trip); } put('js/game/moves.js'); put('js/game/voices.js'); }
+      if (!trip) { await Promise.all([put('js/game/three.js'), ...ORDER.map(n => put(`js/game/${n}.js`)), put('js/places.js'), put('js/shore.js'), put('js/day.js'), put('js/trip.js')]); trip = Trip.make($('scene'), voy); trip.onview = seen; Object.defineProperty(trip, 'offset', { get: () => offset }); if (ac) { trip.ac = ac; trip.deckSound = new DeckSound(ac, trip); } put('js/game/moves.js'); put('js/game/voices.js'); }
       document.body.classList.add('aboard'); trip.onlag = () => trip.resume(minute().then(tick)); await trip.enter(); document.body.classList.remove('boarding'); history.replaceState(null, '', '#bort'); panel();
     } catch (e) { console.error(e); document.body.classList.remove('boarding', 'aboard'); $('fail').hidden = false; trip = trip?.shore ? trip : null; }
     boarding = false;
@@ -135,7 +135,7 @@
     $('bWorld').onclick = () => { const L = planLine().geometry.coordinates.concat(trackLine().geometry.coordinates), b = L.reduce((a, q) => a.extend(q), new maplibregl.LngLatBounds(L[0], L[0])); map.fitBounds(b, { padding: { top: 70, left: 40, right: 80, bottom: 150 } }); };
     $('bWind').onclick = () => { const on = $('bWind').classList.toggle('on'); $('bWind').setAttribute('aria-pressed', on); $('air').hidden = !on; if (on) gather(); };
     $('bBoard').onclick = board; $('bMap').onclick = ashore; $('again').onclick = board;
-    const views = { orb: 'vOut', fp: 'vMe', crew: 'vMate' }; for (const v in views) $(views[v]).onclick = () => { trip.setView(v); for (const k in views) $(views[k]).classList.toggle('on', k === v); };
+    const views = { orb: 'vOut', fp: 'vMe', crew: 'vMate', cabin: 'vCabin' }; seen = () => { for (const k in views) $(views[k]).classList.toggle('on', k === trip.view); }; for (const v in views) $(views[v]).onclick = () => trip.setView(v);
     $('bSound').onclick = () => { trip.sound = !trip.sound; $('bSound').classList.toggle('on', trip.sound); };
     addEventListener('keydown', k => { if (k.key === 'Escape' && document.body.classList.contains('aboard')) ashore(); });
     const back = () => { const m = minute().then(tick); trip?.resume(m); }; let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (Date.now() - hid > 1500) back(); else if (trip) trip.last = 0; });

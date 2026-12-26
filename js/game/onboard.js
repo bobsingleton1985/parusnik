@@ -54,7 +54,7 @@ class Onboard {
       this.lockedHere = g.lockPsi == null && !g.passage && !g.sim.mooring;
       if (this.lockedHere) g.setLock(true);
       this.course = g.lockPsi;
-      $('map').hidden = true;
+      $('chart').hidden = true;
       $('sofa').textContent = 'Сесть за стол';
       g.label('vCabin', 'На палубу');
       this.hint = true;
@@ -102,7 +102,7 @@ class Onboard {
         this.yaw = wrapPi(this.yaw);
         this.reset();
         $('sofa').textContent = 'Сесть за стол';
-        $('map').hidden = true;
+        $('chart').hidden = true;
         this.g.releaseInput();
       }
     }
