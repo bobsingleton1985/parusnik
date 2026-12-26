@@ -96,7 +96,9 @@ function facades() {
 let glow = null;
 function glowTex() { if (glow) return glow; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.12, 'rgba(255,240,214,.9)'); k.addColorStop(.22, 'rgba(255,212,150,.34)'); k.addColorStop(.4, 'rgba(255,200,134,.1)'); k.addColorStop(.65, 'rgba(255,194,120,.025)'); k.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); return glow = new THREE.CanvasTexture(c); }
 
-const NEARL = ['water', 'waterway', 'landcover', 'landuse', 'transportation', 'building', 'poi'], MIDL = ['water', 'waterway', 'landcover', 'landuse', 'transportation'], FARL = ['water', 'landcover', 'landuse'];
+// Название по-русски, без слов «посёлок» и «деревня»; турбазы и школы не населённые пункты.
+function townName(t) { const n = (t['name:ru'] || (/[а-яё]/i.test(t.name || '') ? t.name : t['name:latin'] || t['name:en'] || t.name) || '').replace(/^(посёлок|поселок|деревня|село|город)\s+/i, '').replace(/\s*\(.*\)$/, '').trim(); return !n || n.length > 24 || /турбаза|пансионат|школа|интернат|СНТ|лагерь|санаторий|^ЖК|база /i.test(n) ? '' : n; }
+const NEARL = ['water', 'waterway', 'landcover', 'landuse', 'transportation', 'building', 'poi', 'place'], MIDL = ['water', 'waterway', 'landcover', 'landuse', 'transportation', 'place'], FARL = ['water', 'landcover', 'landuse'];
 
 // Плитки карты заходят друг на друга, и дом на стыке попадает в обе. Обрезаем по краю плитки, иначе стены совпадают и окна мерцают.
 function clip(r) {
@@ -112,9 +114,9 @@ class Shore {
   async build() {
     const F = this.f, L = this.look, open = this.look.open;
     this.near = new Sheet(F, SH.near, HN); this.mid = new Sheet(F, SH.mid, 1024); this.far = new Sheet(F, SH.far, 512);
-    const zf = 8, rn = new Relief(F, 12), rf = new Relief(F, 8), T = [];
+    const zf = 8, rn = new Relief(F, 12), rf = new Relief(F, 8), T = [], P = [];
     const get = (sheet, z, want, keep) => tilesFor(F, sheet.size, z).map(([x, y]) => TILES.vector(z, x, y, want).then(t => { sheet.draw(t, z, x, y); keep?.push([t, z, x, y]); }));
-    await Promise.all([...get(this.near, 14, NEARL, T), ...get(this.mid, 12, MIDL), ...get(this.far, zf, FARL), rn.load(SH.mid), rf.load(SH.far)]);
+    await Promise.all([...get(this.near, 14, NEARL, T), ...get(this.mid, 12, MIDL, P), ...get(this.far, zf, FARL), rn.load(SH.mid), rf.load(SH.far)]);
     await pause();
     const pts = this.line;                 // путь яхты всегда по воде, даже если карта сузила русло
     if (!open) { this.near.channel(pts, 46); this.mid.channel(pts, 46); }
@@ -138,7 +140,7 @@ class Shore {
     this.ground(this.near, 5, 0, SH.near / 2, 0); await pause();
     this.ground(this.mid, 30, SH.near / 2 - 12, SH.mid / 2, 1); await pause();
     this.ground(this.far, 280, SH.mid / 2 - 150, SH.far / 2, 1); await pause();
-    this.trees(); await pause();
+    this.towns([...P, ...T]); this.trees(); await pause();
     const K = new Kit(F), lamps = []; K.snow = this.paint === 'snow'; this.lots(T, K);
     this.houses(T, K); await pause();
     if (tver) { tverCentre(this, K, lamps); graniteQuay(this, K, T, lamps); await pause(); }
@@ -174,7 +176,7 @@ class Shore {
     const r = rng(77), lat = Math.abs(this.look.lat), cold = this.look.temp < 7, sets = lat > 50 ? [['spruce', 15, cold ? .5 : .36], ['pine', 17, cold ? .14 : .2], [cold ? 'bare' : 'leaf', 13, cold ? .36 : .44]] : lat > 43 ? [[cold ? 'bare' : 'leaf', 12, .8], ['pine', 14, .2]] : lat > 25 ? [['cypress', 11, .2], ['olive', 6, .4], ['pine', 12, .4]] : [['palm', 11, .45], ['leaf', 12, .55]];
     const spots = sets.map(() => []), n = this.near, half = SIZE / 2 - 10, st = 8.5;
     for (let z = -half; z < half; z += st) for (let x = -half; x < half; x += st) {
-      const X = x + (r() - .5) * st, Z = z + (r() - .5) * st, k = n.pick(n.K, X, Z), d = n.at(n.D, X, Z), u = r(); if (d < 5) continue; if (this.tver) { const g = tverGeo(this.f, X, Z); if (Math.hypot(g[0] + 6, g[1] - 158) < 48 || Math.hypot(g[0] + 122, g[1] + 215) < 44 || (d < 46 && TV.quay(...g))) continue; }
+      const X = x + (r() - .5) * st, Z = z + (r() - .5) * st, k = n.pick(n.K, X, Z), d = n.at(n.D, X, Z), u = r(); if (d < 5 || this.signs.some(s => Math.hypot(s.x - X, s.z - Z) < 16 || Math.abs((X - s.x) * s.n[1] - (Z - s.z) * s.n[0]) < 9 && (X - s.x) * s.n[0] + (Z - s.z) * s.n[1] > 0 && Math.hypot(s.x - X, s.z - Z) < 60)) continue; if (this.tver) { const g = tverGeo(this.f, X, Z); if (Math.hypot(g[0] + 6, g[1] - 158) < 48 || Math.hypot(g[0] + 122, g[1] + 215) < 44 || (d < 46 && TV.quay(...g))) continue; }
       const p = k === LAND.wood ? (d < 160 ? .95 : .5) : k === LAND.town ? .10 : k === LAND.grass ? .06 : k === LAND.farm || k === LAND.road || k === LAND.sand ? 0 : d < 34 ? .13 : .02; if (u > p) continue;
       let q = r(), i = 0; while (i < sets.length - 1 && q > sets[i][2]) { q -= sets[i][2]; i++; } spots[i].push(X, this.h(X, Z), Z, .7 + r() * .6);
     }
@@ -186,6 +188,31 @@ class Shore {
     });
     this.treeCount = spots.reduce((a, s) => a + s.length / 4, 0);
   }
+  // Таблички с названиями: дорожный знак у воды там, где яхта ближе всего к городу, посёлку или деревне.
+  towns(T) {
+    const F = this.f, L = this.line, n = this.near, half = SH.near / 2 - 30, all = new Map(), LIM = { city: 4500, town: 3000, village: 1700, hamlet: 1000, suburb: 700 }, order = Object.keys(LIM); this.signs = []; this.names = [];
+    for (const [t, z, x, y] of T) for (const f of t.place || []) {
+      const c = f.tags.class, name = townName(f.tags); if (!LIM[c] || !name || all.has(name)) continue; const g = Array.isArray(f.g[0][0]) ? f.g[0][0] : f.g[0], p = F.xz(TILES.x2lon(x + g[0], z), TILES.y2lat(y + g[1], z));
+      let m = 1e9, at = 0, q = null; for (let i = 0; i < L.length; i++) { const d = Math.hypot(L[i][0] - p[0], L[i][1] - p[1]); if (d < m) { m = d; at = i; q = L[i]; } } if (!q || at < 1 || at > L.length - 2) continue; all.set(name, { name, c, p, m, at, q });
+    }
+    const list = this.names = [...all.values()].sort((a, b) => order.indexOf(a.c) - order.indexOf(b.c) || a.m - b.m);
+    for (const o of list) {
+      if (o.m > LIM[o.c] || this.signs.some(s => Math.abs(s.at - o.at) * 25 < 420)) continue; const a = L[o.at - 1], b = L[o.at + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], e = Math.sign((o.p[0] - o.q[0]) * k[0] + (o.p[1] - o.q[1]) * k[1]) || 1;
+      let spot = null; for (const s of [e, -e]) { for (let r = 20; r < 900 && !spot; r += 3) { const x = o.q[0] + k[0] * s * r, z = o.q[1] + k[1] * s * r; if (Math.max(Math.abs(x), Math.abs(z)) > half) break; const d = n.at(n.D, x, z), deep = this.tver && d > -20 && TV.quay(...tverGeo(F, x, z)) ? 17 : 6; if (d > deep) spot = { x, z, n: [-k[0] * s, -k[1] * s], at: o.at, name: o.name }; } if (spot || o.c === 'hamlet' || o.c === 'suburb') break; }
+      if (spot) { this.signs.push(spot); this.plate(spot); }
+    }
+  }
+  plate(s) {
+    const font = '700 176px Golos, sans-serif', c = document.createElement('canvas'), g = c.getContext('2d'); g.font = font; const w = Math.ceil(g.measureText(s.name).width) + 120, h = 256, W = w / h * 1.55; c.width = w; c.height = h;
+    g.fillStyle = '#f7f7f2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#15181a'; g.lineWidth = 9; g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 22); g.stroke(); g.fillStyle = '#15181a'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(s.name, w / 2, 190);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
+    const o = s.g = new THREE.Group(), face = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, roughness: .55 }), gray = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: .6, metalness: .3 }), put = (G, M, x, y, z) => { const m = new THREE.Mesh(G, M); m.position.set(x, y, z); o.add(m); return m; };
+    put(new THREE.PlaneGeometry(W, 1.55), face, 0, 2.55, .035); put(new THREE.BoxGeometry(W + .03, 1.58, .05), gray, 0, 2.55, 0); for (const x of W > 2.6 ? [-W * .32, W * .32] : [0]) put(new THREE.CylinderGeometry(.045, .045, 4.2, 10), gray, x, 1.2, -.06);
+    if (this.paint === 'snow') put(new THREE.BoxGeometry(W + .02, .09, .13), new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: .95 }), 0, 3.38, 0);
+    s.m = face; s.yaw = Math.atan2(s.n[0], s.n[1]); o.position.set(s.x, this.h(s.x, s.z), s.z); o.rotation.y = s.yaw; this.group.add(o);
+  }
+  // Табличка повёрнута к яхте, а издалека чуть крупнее, чтобы название читалось.
+  look3(p) { for (const s of this.signs || []) { const x = p.x - s.x, z = p.z - s.z, d = Math.hypot(x, z), a = Math.atan2(x, z) - s.yaw; s.g.rotation.y = s.yaw + clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.15, 1.15); s.g.scale.setScalar(clamp(d / 66, 1, 4)); } }
   // Чьи дома строим особо: храмы по отметкам карты, в Твери ещё «Звезда».
   lots(T) {
     this.lot = []; const seen = new Set();
@@ -268,7 +295,7 @@ class Shore {
   }
   clearOf(x, z, r) { return this.gap(x, z) > r; }
   gap(x, z) { const L = this.swim?.length > 3 ? this.swim : this.line; let m = 1e9; for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; }
-  night(k) { for (const m of this.glass || []) m.emissiveIntensity = k * 1.5; if (this.lit) this.lit.value = k * .5; if (this.sign) this.sign.color.setRGB(lerp(.55, 4.2, k), lerp(.02, .28, k), lerp(.015, .14, k)); if (this.lamps) { this.lamps.visible = k > .02; this.lamps.material.opacity = k; } }
+  night(k) { for (const s of this.signs || []) s.m.emissiveIntensity = k * .2; for (const m of this.glass || []) m.emissiveIntensity = k * 1.5; if (this.lit) this.lit.value = k * .5; if (this.sign) this.sign.color.setRGB(lerp(.55, 4.2, k), lerp(.02, .28, k), lerp(.015, .14, k)); if (this.lamps) { this.lamps.visible = k > .02; this.lamps.material.opacity = k; } }
   dispose() { this.group.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const n of ['map', 'emissiveMap']) if (o.material[n] && o.material[n] !== glow && !(facade && Object.values(facade).includes(o.material[n]))) o.material[n].dispose(); o.material.dispose(); } }); }
   // то, что ждёт от берега сборка из игры
   update() { } evening() { } visibility() { }
