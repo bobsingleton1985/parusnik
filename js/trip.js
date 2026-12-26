@@ -39,7 +39,7 @@ class Trip extends Game {
     this.q = Math.min(devicePixelRatio || 1, 2); this.quality = new RenderScale(this.q); this.onboard = new Onboard(this); this.watch = this.boat.crew.watch = new Watch(); this.lookout = new Lookout();
     this.eye = new THREE.Vector3(); this.cq = new THREE.Quaternion(); this.lockPsi = 0;
     this.lantern = new THREE.PointLight(0xffb669, 0, 7, 1.6); this.lantern.position.set(0, 2.35, 1.35); this.boat.g.add(this.lantern);
-    this.marks(); this.stars(); this.flakes(); this.input(cv); this.day = new Day(this);
+    this.marks(); this.stars(); this.flakes(); this.input(cv); this.day = new Day(this); this.nature = new Nature(this); this.chat = new Chat(this);
     this.size(); addEventListener('resize', () => { if (!this.paused) this.size(); });
   }
   // ---------- то, что в игре писало на экран ----------
@@ -114,7 +114,7 @@ class Trip extends Game {
     for (const p of [this.boat.crew, this.me]) if (!p.man) for (const o of p.g.children) if (o !== p.cig) o.visible = false;
     if (!this.mapBase) this.chart(); const c = this.track3(), limit = new Promise(r => setTimeout(r, 6e4)); this.dress(c.go.wx?.temp); await Promise.race([document.fonts.load('700 40px Golos', 'ТверьAa'), new Promise(r => setTimeout(r, 4000))]).catch(() => 0); await this.rebuild(c, true); await Promise.race([Promise.all([this.boat.crew.ready, this.me.ready]), limit]); if (!document.body.classList.contains('aboard')) return; this.paused = false; this.size(); this.last = 0; this.r.setAnimationLoop(n => this.frame(n));
   }
-  leave() { this.paused = true; this.r.setAnimationLoop(null); this.hear(); this.ac?.suspend(); }
+  leave() { this.paused = true; this.chat.step(); this.r.setAnimationLoop(null); this.hear(); this.ac?.suspend(); }
   async rebuild(c, first) {
     this.busy = true;
     try {
@@ -176,7 +176,7 @@ class Trip extends Game {
   render(dt) {
     const p = this.cam.position, u = this.fallU, sn = this.fall === 'snow'; this.star.position.copy(p); this.snowP.visible = sn; this.rainP.visible = this.fall === 'rain'; const w = windAt(this.sim.x, this.sim.z, this.t); u.uT.value = this.t; u.uV.value.set(w.x * .75, sn ? -1.5 : -8.5, w.z * .75); const l = SKIES.live.hor, b = sn ? 1.5 : 1; u.uC.value.setRGB(l[0] * b + .05 * this.dark, l[1] * b + .05 * this.dark, l[2] * b + .06 * this.dark); u.uPx.value = this.r.domElement.height;
     const n = Math.round(this.fallN * (this.fallK || 0)); this.snowP.geometry.setDrawRange(0, n); this.rainP.geometry.setDrawRange(0, n * 2);
-    this.shore.look3?.(p); super.render(dt);
+    this.shore.look3?.(p); this.nature.step(dt); super.render(dt); this.chat.step();
   }
   frame(now) {
     if (this.paused || this.hold || !this.shore) return; if (this.last && now - this.last > 8000) return this.onlag?.(); const raw = this.last ? (now - this.last) / 1000 : .016; this.last = now; const dt = Math.min(raw, .05); if (this.fit) { this.fit = false; this.size(); }
@@ -187,4 +187,4 @@ class Trip extends Game {
 // Модели людей и голоса грузятся отдельно, чтобы вид открылся быстрее.
 const WARDROBE = { SAILOR: 'js/game/sailor-model.js', PLAYER: 'js/game/player-model.js', SAILOR_COLD: 'js/game/sailor-cold.js', PLAYER_COLD: 'js/game/player-cold.js', SAILOR_RAIN: 'js/game/sailor-rain.js', PLAYER_RAIN: 'js/game/player-rain.js' };
 const scripts = {};
-function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4vc0gl'; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }
+function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4vn1gr'; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }
