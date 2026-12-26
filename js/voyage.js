@@ -60,23 +60,26 @@
   // поэтому пройденный путь потом не переписывается.
   // aim: направление на цель, base: ось фарватера, y: отход от неё, room: сколько воды по сторонам,
   // tack: нынешний галс (знак угла к ветру).
-  const NARROW = 140, TIGHT = 60, TURN = 1.14;   // уже NARROW не виляем на попутном, уже TIGHT поворачиваем каждую минуту; TURN: выигрыш, ради которого стоит поворачивать
+  // CLOSE: острее к ветру не идём, иначе в слабый ветер паруса начинают полоскать
+  const CLOSE = 48, NARROW = 140, TIGHT = 26, TURN = 1.14;   // уже NARROW не виляем на попутном, уже TIGHT поворачиваем против ветра каждую минуту; TURN: выигрыш, ради которого стоит поворачивать
   function steer(aim, base, y, room, river, wx, tack) {
     const kn = wx.ws * KN, off = wrap(wx.wd - aim), calm = { mode: 'sail', v: DRIFT, course: aim, tack };
-    if (room < NARROW && Math.abs(off) >= 45) return { mode: 'sail', v: Math.max(DRIFT, polar(off, kn) / KN), course: aim, tack: Math.sign(off) };
+    if (room < NARROW && Math.abs(off) >= CLOSE) return { mode: 'sail', v: Math.max(DRIFT, polar(off, kn) / KN), course: aim, tack: Math.sign(off) };
     const flip = room < TIGHT && tack;     // теснина против ветра: каждую минуту новый галс
     let best = null, top = 0;
     for (let a = -180; a < 180; a += 4) {
-      const v = polar(a, kn); if (!v) continue;
+      if (Math.abs(a) < CLOSE) continue; const v = polar(a, kn);
       const course = wx.wd - a, out = Math.sin((course - base) * D);
       if (Math.abs(y) > room * .92 && out * y > 0) continue;        // край чистой воды: пора поворачивать
       const sg = Math.sign(a) || tack || 1; if (flip && sg === tack) continue;
       const gain = v * Math.cos((course - aim) * D) * (!flip && tack && sg !== tack ? 1 / TURN : 1);
       if (gain > top) { top = gain; best = { v: v / KN, course: (course + 360) % 360, tack: sg, a }; }
     }
-    if (!best || top < DRIFT * KN) return calm;
+    // Дрейфуем только в штиль. Пока паруса тянут, идём галсами, даже если к цели приближаемся медленно:
+    // нос в ветер с полощущими парусами ничего не даёт.
+    if (!best || best.v < DRIFT) return calm;
     // Цель достижима одним курсом без потери: держим прямо на неё.
-    const direct = polar(off, kn); if (direct >= top * .985 && Math.abs(off) >= 42) return { mode: 'sail', v: direct / KN, course: aim, tack: Math.sign(off) || best.tack };
+    const direct = polar(off, kn); if (direct >= top * .985 && Math.abs(off) >= CLOSE) return { mode: 'sail', v: direct / KN, course: aim, tack: Math.sign(off) || best.tack };
     best.mode = Math.abs(best.a) < 62 && Math.abs(off) < 56 ? 'tack' : 'sail'; return best;
   }
 
