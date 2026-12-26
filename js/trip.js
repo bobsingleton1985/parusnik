@@ -100,7 +100,7 @@ class Trip extends Game {
   // ---------- место ----------
   // Точка яхты между двумя минутами расчёта.
   track3() {
-    const V = this.voy, a = V.state, go = V.now(a), k = clamp((Date.now() - a.t) / 1e3, 0, 180), d = (go.course - go.base) * RAD, v = go.v; return { s: a.s + v * k * Math.cos(d), y: a.y + v * k * Math.sin(d), go };
+    const V = this.voy, a = V.state, go = V.now(a), k = clamp((Date.now() - a.t) / 1e3, 0, 180), d = (go.course - go.base) * RAD, v = go.v; return { s: a.s + v * k * Math.cos(d), y: VOY.keep(V.route.room(a.s), a.y + v * k * Math.sin(d)), go };
   }
   async enter() {                          // сел на борт: строим берег вокруг нынешнего места
     const c = this.track3(); await this.rebuild(c, true); this.paused = false; this.size(); this.last = 0; this.r.setAnimationLoop(n => this.frame(n));

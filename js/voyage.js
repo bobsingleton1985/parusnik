@@ -44,12 +44,15 @@
     place(s, y = 0) { const p = this.point(s); return y ? shift(p, this.axis(s) + 90, y) : p; }
   }
 
+  const keep = (room, y) => Math.max(-room, Math.min(room, y));       // не дальше чистой воды
+
   // Скорость небольшой крейсерской яхты (7,6 м), узлы.
   const TWA = [[0, 0], [32, 0], [42, .70], [52, .84], [70, .95], [95, 1], [120, .97], [140, .86], [160, .72], [180, .66]];
   const TWS = [[0, 0], [3, .27], [5, .47], [7, .63], [10, .82], [13, .93], [17, 1], [24, 1.03], [32, .92], [45, .7]];
   const tab = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return T[T.length - 1][1]; };
   const polar = (twa, kn) => 6.3 * tab(TWA, Math.abs(twa)) * tab(TWS, kn);
-  const MOTOR = 5.0, CLOSE = 45;
+  // Мотора на яхте нет: никто никуда не спешит. В полный штиль её понемногу несёт.
+  const DRIFT = .25;
 
   // Курс на эту минуту. Перебираем все курсы к ветру и берём тот, на котором быстрее
   // приближаемся к цели: против ветра так сами собой получаются галсы, на попутном яхта
@@ -57,23 +60,21 @@
   // поэтому пройденный путь потом не переписывается.
   // aim: направление на цель, base: ось фарватера, y: отход от неё, room: сколько воды по сторонам,
   // tack: нынешний галс (знак угла к ветру).
-  const NARROW = 140, TURN = 1.14;        // уже этого не лавируем; выигрыш, ради которого стоит поворачивать
+  const NARROW = 140, TIGHT = 60, TURN = 1.14;   // уже NARROW не виляем на попутном, уже TIGHT поворачиваем каждую минуту; TURN: выигрыш, ради которого стоит поворачивать
   function steer(aim, base, y, room, river, wx, tack) {
-    const kn = wx.ws * KN, off = wrap(wx.wd - aim), head = Math.max(0, Math.cos(off * D));
-    const motor = { mode: 'motor', v: (MOTOR - head * Math.min(1.5, kn * .045)) / KN, course: aim, tack: 0 };
-    if (room < NARROW) {
-      const v = polar(off, kn);
-      return Math.abs(off) > 48 && v >= 3.4 && kn < 34 ? { mode: 'sail', v: v / KN, course: aim, tack: Math.sign(off) } : motor;
-    }
+    const kn = wx.ws * KN, off = wrap(wx.wd - aim), calm = { mode: 'sail', v: DRIFT, course: aim, tack };
+    if (room < NARROW && Math.abs(off) >= 45) return { mode: 'sail', v: Math.max(DRIFT, polar(off, kn) / KN), course: aim, tack: Math.sign(off) };
+    const flip = room < TIGHT && tack;     // теснина против ветра: каждую минуту новый галс
     let best = null, top = 0;
     for (let a = -180; a < 180; a += 4) {
       const v = polar(a, kn); if (!v) continue;
       const course = wx.wd - a, out = Math.sin((course - base) * D);
       if (Math.abs(y) > room * .92 && out * y > 0) continue;        // край чистой воды: пора поворачивать
-      const sg = Math.sign(a) || tack || 1, gain = v * Math.cos((course - aim) * D) * (tack && sg !== tack ? 1 / TURN : 1);
+      const sg = Math.sign(a) || tack || 1; if (flip && sg === tack) continue;
+      const gain = v * Math.cos((course - aim) * D) * (!flip && tack && sg !== tack ? 1 / TURN : 1);
       if (gain > top) { top = gain; best = { v: v / KN, course: (course + 360) % 360, tack: sg, a }; }
     }
-    if (!best || top < (river ? 2.6 : 2)) return motor;
+    if (!best || top < DRIFT * KN) return calm;
     // Цель достижима одним курсом без потери: держим прямо на неё.
     const direct = polar(off, kn); if (direct >= top * .985 && Math.abs(off) >= 42) return { mode: 'sail', v: direct / KN, course: aim, tack: Math.sign(off) || best.tack };
     best.mode = Math.abs(best.a) < 62 && Math.abs(off) < 56 ? 'tack' : 'sail'; return best;
@@ -105,9 +106,9 @@
     }
   }
 
-  // Лишние точки журнала убираем: остаются повороты и смены хода. Терпимость: 25 м в реке, 250 м в море (через десять дней 1,5 км), 20 минут по времени (потом час).
+  // Лишние точки журнала убираем: остаются повороты и смены хода. Терпимость: 25 м в реке (через сутки галсы в реке сглаживаем), 250 м в море (через десять дней 1,5 км), 20 минут по времени (потом час).
   function thin(L, R) {
-    const out = [L[0]]; let i = 0; while (i < L.length - 1) { let j = i + 1; for (let k = i + 2; k < L.length && k - i < 200; k++) { const a = L[i], b = L[k], old = L[L.length - 1][0] - a[0] > 10 * 864e5, eps = R.river(a[1]) ? 25 : old ? 1500 : 250; let ok = L[k - 1][3] === a[3]; for (let q = i + 1; ok && q < k; q++) { const f = (L[q][1] - a[1]) / (b[1] - a[1] || 1); ok = Math.abs(a[2] + (b[2] - a[2]) * f - L[q][2]) < eps && Math.abs(a[0] + (b[0] - a[0]) * f - L[q][0]) < (old ? 36e5 : 12e5); } if (!ok) break; j = k; } i = j; out.push(L[i]); }
+    const out = [L[0]]; let i = 0; while (i < L.length - 1) { let j = i + 1; for (let k = i + 2; k < L.length && k - i < 200; k++) { const a = L[i], b = L[k], old = L[L.length - 1][0] - a[0] > 10 * 864e5, eps = R.river(a[1]) ? (L[L.length - 1][0] - a[0] > 864e5 ? 500 : 25) : old ? 1500 : 250; let ok = L[k - 1][3] === a[3]; for (let q = i + 1; ok && q < k; q++) { const f = (L[q][1] - a[1]) / (b[1] - a[1] || 1); ok = Math.abs(a[2] + (b[2] - a[2]) * f - L[q][2]) < eps && Math.abs(a[0] + (b[0] - a[0]) * f - L[q][0]) < (old ? 36e5 : 12e5); } if (!ok) break; j = k; } i = j; out.push(L[i]); }
     return out;
   }
 
@@ -151,7 +152,7 @@
         if (turn) log.push([st.t, Math.round(st.s), Math.round(st.y), MODE[go.mode]]);
         const run = Math.max(0, go.v * k - (turn ? 26 : 0));      // поворот стоит хода
         st.s = Math.max(0, st.s + run * Math.cos(a)); st.y += run * Math.sin(a); st.t += dt; st.tack = go.tack;
-        const r = Math.max(this.route.room(st.s), 0); if (Math.abs(st.y) > r) st.y = Math.sign(st.y) * r;      // берега сошлись: прижимаемся к фарватеру
+        st.y = keep(this.route.room(st.s), st.y);      // берега сошлись: прижимаемся к фарватеру
         const lock = this.route.locks.find(l => l.s > s0 && l.s <= st.s);
         if (lock) { st.wait = LOCK * (lock.n || 1); st.s = lock.s + .5; st.tack = 0; }
         this.note(log, st, MODE[go.mode]);
@@ -161,7 +162,7 @@
     // Погода и ход в состоянии st.
     now(st) {
       const R0 = this.route, room = R0.room(st.s), river = R0.river(st.s), base = R0.axis(st.s), wx = this.wx.at(st.s, st.t), aim = (base - Math.atan2(st.y, Math.max(300, room * 5)) / D + 360) % 360;
-      const go = wx ? steer(aim, base, st.y, room, river, wx, st.tack) : { mode: 'motor', v: MOTOR / KN, course: aim, tack: 0 };
+      const go = wx ? steer(aim, base, st.y, room, river, wx, st.tack) : { mode: 'sail', v: 1.5, course: aim, tack: 0 };
       if (st.wait > 0) { go.mode = 'lock'; go.v = 0; go.course = base; go.tack = 0; }
       return Object.assign(go, { base, wx, river, room, twa: wx ? wrap(wx.wd - go.course) : 180 });
     }
@@ -190,6 +191,6 @@
     const j = await r.json(); return (Array.isArray(j) ? j : [j]).map(x => x.hourly);
   }
 
-  const api = { Route, Voyage, Weather, steer, polar, sun, dist, bearing, shift, wrap, openMeteo, KN, D, DEPART: Date.parse('2026-12-26T17:25:00Z') };
+  const api = { keep, Route, Voyage, Weather, steer, polar, sun, dist, bearing, shift, wrap, openMeteo, KN, D, DEPART: Date.parse('2026-12-26T17:25:00Z') };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.VOY = api;
 })(typeof self === 'object' ? self : globalThis);

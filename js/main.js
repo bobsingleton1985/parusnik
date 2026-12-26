@@ -40,11 +40,11 @@
     for (let i = 1; i <= L.length; i++) { const a = L[i - 1], b = L[i] || [0, voy.state.s, voy.state.y]; while (k < route.s.length && route.s[k] <= a[1]) k++; for (let j = k; j < route.s.length && route.s[j] < b[1]; j++) { const f = (route.s[j] - a[1]) / (b[1] - a[1] || 1); c.push(route.place(route.s[j], a[2] + (b[2] - a[2]) * f)); } c.push(route.place(b[1], b[2])); }
     return line(c);
   }
-  const live = () => { const a = voy.state, go = voy.now(a), k = Math.min(180, Math.max(0, (Date.now() - a.t) / 1e3)), d = (go.course - go.base) * VOY.D; return { s: a.s + go.v * k * Math.cos(d), y: a.y + go.v * k * Math.sin(d), go }; };
+  const live = () => { const a = voy.state, go = voy.now(a), k = Math.min(180, Math.max(0, (Date.now() - a.t) / 1e3)), d = (go.course - go.base) * VOY.D; return { s: a.s + go.v * k * Math.cos(d), y: VOY.keep(route.room(a.s), a.y + go.v * k * Math.sin(d)), go }; };
 
   // ---------- значки ----------
   const ICON = {
-    sail: '<path d="M11 3v13M11 3c5 3 7 7 7.500 11H11M9 6c-3 3-4 6-4.500 8H9M3.500 18h17l-2.500 3H6z"/>', motor: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 1-7 4-6 2 1 0 5-4 6zM13.700 13c4-1 6.500 1.500 5.300 4-1.200 2-4.500 0-5.300-4zM10.300 13c-3 3-6.500 3-7.300.4C2.500 11 6 10 10.300 13z"/>', lock: '<path d="M4 4v16M20 4v16M4 8h16M4 14c2.700-2 5.300 2 8 0s5.300 2 8 0"/>',
+    sail: '<path d="M11 3v13M11 3c5 3 7 7 7.500 11H11M9 6c-3 3-4 6-4.500 8H9M3.500 18h17l-2.500 3H6z"/>', lock: '<path d="M4 4v16M20 4v16M4 8h16M4 14c2.700-2 5.300 2 8 0s5.300 2 8 0"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>', cloud: '<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.200 9.500 4.300 4.300 0 0 0 7 18z"/>', rain: '<path d="M7 14h10a3.600 3.600 0 0 0 .5-7.200A5.500 5.500 0 0 0 7 6.500 3.800 3.800 0 0 0 7 14zM8 17l-1 3M12.500 17l-1 3M17 17l-1 3"/>', snow: '<path d="M7 14h10a3.600 3.600 0 0 0 .5-7.200A5.500 5.500 0 0 0 7 6.500 3.800 3.800 0 0 0 7 14zM8 18h.01M12 20h.01M16 18h.01"/>', fog: '<path d="M4 8h16M6 12h12M4 16h16"/>', storm: '<path d="M7 13h10a3.600 3.600 0 0 0 .5-7.200A5.500 5.500 0 0 0 7 5.500 3.800 3.800 0 0 0 7 13zM12.500 13l-2.500 4h4l-2 4"/>',
   };
   const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -52,7 +52,7 @@
   const span = ms => { const h = ms / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' мин' : h < 48 ? Math.round(h) + ' ч' : Math.round(h / 24) + ' дн'; };
 
   function panel() {
-    const c = live(), go = c.go, wx = go.wx, p = route.place(c.s, c.y); $('mode').innerHTML = svg(go.mode === 'motor' ? 'motor' : go.mode === 'lock' ? 'lock' : 'sail'); $('mode').setAttribute('aria-label', { motor: 'под мотором', lock: 'в шлюзе', tack: 'лавируют', sail: 'под парусом' }[go.mode]);
+    const c = live(), go = c.go, wx = go.wx, p = route.place(c.s, c.y); $('mode').innerHTML = svg(go.mode === 'lock' ? 'lock' : 'sail'); $('mode').setAttribute('aria-label', { lock: 'в шлюзе', tack: 'лавируют', sail: 'под парусом' }[go.mode]);
     $('spd').textContent = ru(go.v * KN, 1) + ' уз'; $('km').textContent = Math.round(c.s / 1e3).toLocaleString('ru-RU') + ' км';
     for (const e of document.querySelectorAll('.wx')) e.hidden = !wx; $('off').hidden = !!wx;
     if (wx) { $('arrow').style.transform = `rotate(${wx.wd + 180 - (trip && !trip.paused ? 0 : map.getBearing())}deg)`; $('wind').textContent = ru(wx.ws) + ' м/с'; $('sky').innerHTML = svg(sky(wx.code, dark)); $('temp').textContent = (wx.temp > .5 ? '+' : '') + ru(Math.round(wx.temp) || 0) + '°'; }
