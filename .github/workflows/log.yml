@@ -1,6 +1,6 @@
 name: Судовой журнал
 on:
-  schedule: [{ cron: '23 */6 * * *' }]
+  schedule: [{ cron: '23 * * * *' }]
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: log
