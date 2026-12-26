@@ -187,6 +187,6 @@
     const j = await r.json(); return (Array.isArray(j) ? j : [j]).map(x => x.hourly);
   }
 
-  const api = { Route, Voyage, Weather, steer, polar, sun, dist, bearing, shift, wrap, openMeteo, KN, D, DEPART: Date.parse('2026-12-26T18:00:00Z') };
+  const api = { Route, Voyage, Weather, steer, polar, sun, dist, bearing, shift, wrap, openMeteo, KN, D, DEPART: Date.parse('2026-12-26T17:25:00Z') };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.VOY = api;
 })(typeof self === 'object' ? self : globalThis);
