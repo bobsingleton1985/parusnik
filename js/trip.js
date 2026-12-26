@@ -83,7 +83,7 @@ class Trip extends Game {
     const cold = temp != null && temp < (this.cold ? 12 : 10); this.cold = cold;
     for (const [who, id] of [[this.boat.crew, 'SAILOR'], [this.me, 'PLAYER']]) {
       const want = cold && WARDROBE[id + '_COLD'] ? id + '_COLD' : id; if (who.outfit === want || who.loading === want) continue; who.loading = want;
-      loadScript(WARDROBE[want]).then(() => { if (who.loading !== want || !self[want]) return; if (who.man) { who.g.remove(who.man.root); who.man.root.traverse(o => { o.geometry?.dispose(); }); who.man = null; } who.wear(want); who.outfit = want; delete scripts[WARDROBE[want]]; this.water.mats = null; this.onboard.face(this.view === 'crew'); if (who === this.me) this.me.hid = null; }).catch(() => { who.loading = null; });
+      who.ready = loadScript(WARDROBE[want]).then(() => { if (who.loading !== want || !self[want]) return; if (who.man) { who.g.remove(who.man.root); who.man.root.traverse(o => { o.geometry?.dispose(); }); who.man = null; } who.wear(want); who.outfit = want; delete scripts[WARDROBE[want]]; this.water.mats = null; this.onboard.face(this.view === 'crew'); if (who === this.me) this.me.hid = null; }).catch(() => { who.loading = null; });
     }
   }
   marks() {
@@ -107,7 +107,9 @@ class Trip extends Game {
     const V = this.voy, a = V.state, go = V.now(a), k = clamp((Date.now() - a.t) / 1e3, 0, 180), d = (go.course - go.base) * RAD, v = go.v; return { s: a.s + v * k * Math.cos(d), y: VOY.keep(V.route.room(a.s), a.y + v * k * Math.sin(d)), go };
   }
   async enter() {                          // сел на борт: строим берег вокруг нынешнего места
-    const c = this.track3(); await this.rebuild(c, true); this.paused = false; this.size(); this.last = 0; this.r.setAnimationLoop(n => this.frame(n));
+    // Простые фигуры из игры на сайте не показываем: пока едут настоящие модели, держим заставку. Не доехали за минуту, палуба пока пустая.
+    for (const p of [this.boat.crew, this.me]) if (!p.man) for (const o of p.g.children) if (o !== p.cig) o.visible = false;
+    const c = this.track3(), limit = new Promise(r => setTimeout(r, 6e4)); this.dress(c.go.wx?.temp); await this.rebuild(c, true); await Promise.race([Promise.all([this.boat.crew.ready, this.me.ready]), limit]); if (!document.body.classList.contains('aboard')) return; this.paused = false; this.size(); this.last = 0; this.r.setAnimationLoop(n => this.frame(n));
   }
   leave() { this.paused = true; this.r.setAnimationLoop(null); this.hear(); this.ac?.suspend(); }
   async rebuild(c, first) {
@@ -119,9 +121,21 @@ class Trip extends Game {
       if (old) { this.scene.remove(old.group); old.dispose(); }
       this.shore = S; this.land = S; this.scene.add(S.group); bedData.set(S.bed); this.water.chart(); this.water.mats = null;
       const turn = was ? (was.wind - F.wind) * RAD : 0; this.frameF = F; this.frameW = F.wind; this.pos = p;
-      if (first) { const h = (c.go.course - F.wind) * RAD; sim.reset(0, 0, wrapPi(h)); sim.u = c.go.v; sim.boom = sim.jibA = -Math.sign(wrapPi(-h)) * .5; if (c.go.mode === 'motor' || c.go.mode === 'lock') sim.mainK = sim.jibK = 0; } else sim.psi = wrapPi(sim.psi + turn);
-      const cur = this.track3(), q = F.xz(...R.place(cur.s, cur.y)); sim.x = q[0]; sim.z = q[1]; this.snap = true; this.orbPsi = sim.psi; if (first && this.view === 'orb') this.orb.y = this.face(); this.weather(cur.go); this.wxT = 0; this.sinceHeading = 0; veil.classList.remove('on');
+      if (first) this.heading(c); else sim.psi = wrapPi(sim.psi + turn);
+      const cur = this.track3(), q = F.xz(...R.place(cur.s, cur.y)); sim.x = q[0]; sim.z = q[1]; this.snap = true; this.orbPsi = sim.psi; if (first && !this.hold && this.view === 'orb') this.orb.y = this.face(); this.weather(cur.go); this.wxT = 0; this.sinceHeading = 0; if (!this.hold) veil.classList.remove('on');
     } finally { this.busy = false; }
+  }
+  heading(c) { const S = this.sim, h = (c.go.course - this.frameW) * RAD; S.reset(S.x, S.z, wrapPi(h)); S.u = c.go.v; S.boom = S.jibA = -Math.sign(wrapPi(-h)) * .5; if (c.go.mode === 'motor' || c.go.mode === 'lock') S.mainK = S.jibK = 0; }
+  // Вкладка была в фоне: кадры стояли, а яхта шла. Не догоняем на глазах, а сразу показываем нынешнее место.
+  // ready: пока он не готов, расчёт пути ещё не дошёл до нынешней минуты.
+  async resume(ready) {
+    if (this.hold || this.paused || !this.shore) return; this.hold = true; const v = document.getElementById('veil'); v.style.transition = 'none'; v.classList.add('on');
+    try {
+      await ready; for (let i = 0; this.busy && i < 100; i++) await new Promise(r => setTimeout(r, 100)); if (this.paused) return;
+      const c = this.track3(), q = this.frameF.xz(...this.voy.route.place(c.s, c.y));
+      if (Math.max(Math.abs(q[0]), Math.abs(q[1])) > SIZE / 2 - 420 || c.go.wx && Math.abs(VOY.wrap(c.go.wx.wd - this.frameW)) > 14) await this.rebuild(c, true); else { this.sim.x = q[0]; this.sim.z = q[1]; this.heading(c); this.weather(c.go); this.wxT = 0; }
+      for (let i = 0; i < 80; i++) { this.control(.05); this.advance(.05); } this.orbPsi = this.sim.psi; this.snap = true;
+    } catch (e) { console.warn(e); } finally { this.last = 0; this.hold = false; v.style.transition = ''; v.classList.remove('on'); }
   }
   // ---------- ход ----------
   control(dt) {
@@ -155,7 +169,7 @@ class Trip extends Game {
     super.render(dt);
   }
   frame(now) {
-    if (this.paused || !this.shore) return; const raw = this.last ? (now - this.last) / 1000 : .016; this.last = now; const dt = Math.min(raw, .05); if (this.fit) { this.fit = false; this.size(); }
+    if (this.paused || this.hold || !this.shore) return; if (this.last && now - this.last > 8000) return this.onlag?.(); const raw = this.last ? (now - this.last) / 1000 : .016; this.last = now; const dt = Math.min(raw, .05); if (this.fit) { this.fit = false; this.size(); }
     this.control(dt); this.advance(dt); this.render(dt); this.hear();
     if (!document.hidden) { const q = this.quality.sample(this.q, raw); if (q !== this.q) { this.q = q; this.fit = true; } }
   }
@@ -163,4 +177,4 @@ class Trip extends Game {
 // Модели людей и голоса грузятся отдельно, чтобы вид открылся быстрее.
 const WARDROBE = { SAILOR: 'js/game/sailor-model.js', PLAYER: 'js/game/player-model.js', SAILOR_COLD: 'js/game/sailor-cold.js', PLAYER_COLD: 'js/game/player-cold.js' };
 const scripts = {};
-function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4urhr7'; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }
+function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4uvm8z'; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }
