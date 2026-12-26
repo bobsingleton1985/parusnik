@@ -64,7 +64,7 @@ async function shoot(list, dir, week) {
 }
 // Выполняется на странице: ждёт, пока все займут места, выбирает сторону с самым интересным берегом и ставит камеру.
 function pose(kind) {
-  const t = site.trip, S = t.shore, b = t.sim, c = t.boat.crew, m = t.me, V3 = (...a) => new THREE.Vector3(...a); let k = 1e5; t.r.setAnimationLoop(null); t.last = 0; const draw = t.comp.render.bind(t.comp), go = n => { t.comp.render = () => { }; for (let i = 0; i < n; i++) t.frame(k += 50); t.comp.render = draw; };
+  const t = site.trip, S = t.shore, b = t.sim, c = t.boat.crew, m = t.me, V3 = (...a) => new THREE.Vector3(...a); let k = 1e5; t.r.setAnimationLoop(null); t.last = 0; const draw = t.comp.render.bind(t.comp), W = t.water, off = () => { }, go = n => { t.comp.render = W.reflect = W.simulate = off; for (let i = 0; i < n; i++) t.frame(k += 50); t.comp.render = draw; delete W.reflect; delete W.simulate; };      // пока все рассаживаются, воду не рисуем
   t.r.setPixelRatio(1); t.setView(kind === 'cabin' ? 'cabin' : 'orb'); if (kind !== 'cabin') { t.rest = 1e6; m.sit = false; } go(kind === 'cabin' ? 60 : 40);
   // что на берегу: «Звезда», храм, табличка, дома, лес
   const L = []; if (S.tver) { const p = S.f.xz(TVER.lon - 6 / TVER.kx, TVER.lat - 158 / TVER.ky); L.push([9, p[0], p[1], 'star']); } for (const l of S.lot || []) if (l.p && l.kind !== 'own') L.push([5, l.p[0], l.p[1], 'temple']); for (const s of S.signs || []) L.push([4.5, s.x, s.z, 'sign:' + s.name]); const q = t.nature.q; if (q.town) L.push([3, q.town.x, q.town.z, 'town']); if (q.wood) L.push([2, q.wood.x, q.wood.z, 'wood']); if (q.bank) L.push([1, q.bank.x, q.bank.z, 'bank']);
@@ -74,7 +74,7 @@ function pose(kind) {
   const cam = () => { const p = P.clone(), o = Q.clone(); if (!world) { p.applyMatrix4(t.boat.g.matrixWorld); o.applyMatrix4(t.boat.g.matrixWorld); } return [p, o]; };
   if (kind === 'crew') { c.sheets = function () { this.job = null; this.linger = 0; }; go(150); c.clock = 11.5; go(22); } if (kind === 'duo') { c.sheets = function () { this.job = null; this.linger = 0; }; go(150); c.clock = 17.2; }
   if (kind !== 'cabin' && kind !== 'yacht') { const [p] = cam(); t.chat.gaze = who => kind === 'helm' && who === 'crew' ? null : t.boat.g.worldToLocal(p.clone()); for (const w of [c, m]) w.life.fun = true; go(28); }
-  t.camera = function () { t.day.after(.05); const [p, o] = cam(), C = this.cam; C.position.copy(p); C.up.set(0, 1, 0); C.lookAt(o); C.fov = f; C.near = world ? 1 : .05; C.updateProjectionMatrix(); C.updateMatrixWorld(true); }; if (kind === 'cabin') { go(2); const R = t.onboard; R.room.root.visible = true; } for (let i = 0; i < 3; i++) t.frame(k += 50);
+  t.camera = function () { t.day.after(.05); const [p, o] = cam(), C = this.cam; C.position.copy(p); C.up.set(0, 1, 0); C.lookAt(o); C.fov = f; C.near = world ? 1 : .05; C.updateProjectionMatrix(); C.updateMatrixWorld(true); }; if (kind === 'cabin') { go(2); const R = t.onboard; R.room.root.visible = true; } for (let i = 0; i < 8; i++) t.frame(k += 50);
   return [best ? best[3] : '', t.r.domElement.toDataURL('image/jpeg', .84)];      // снимаем холст сразу после кадра
 }
 const NAME = { yacht: 'Наша яхта с воды', duo: 'Мы вдвоём', helm: 'Капитан у штурвала', crew: 'Это я', cabin: 'Подвахтенный спит', map: 'Путь за неделю' };
