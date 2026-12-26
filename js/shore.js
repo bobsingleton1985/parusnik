@@ -176,7 +176,7 @@ class Shore {
     const r = rng(77), lat = Math.abs(this.look.lat), cold = this.look.temp < 7, sets = lat > 50 ? [['spruce', 15, cold ? .5 : .36], ['pine', 17, cold ? .14 : .2], [cold ? 'bare' : 'leaf', 13, cold ? .36 : .44]] : lat > 43 ? [[cold ? 'bare' : 'leaf', 12, .8], ['pine', 14, .2]] : lat > 25 ? [['cypress', 11, .2], ['olive', 6, .4], ['pine', 12, .4]] : [['palm', 11, .45], ['leaf', 12, .55]];
     const spots = sets.map(() => []), n = this.near, half = SIZE / 2 - 10, st = 8.5;
     for (let z = -half; z < half; z += st) for (let x = -half; x < half; x += st) {
-      const X = x + (r() - .5) * st, Z = z + (r() - .5) * st, k = n.pick(n.K, X, Z), d = n.at(n.D, X, Z), u = r(); if (d < 5 || this.signs.some(s => Math.hypot(s.x - X, s.z - Z) < 16 || Math.abs((X - s.x) * s.n[1] - (Z - s.z) * s.n[0]) < 9 && (X - s.x) * s.n[0] + (Z - s.z) * s.n[1] > 0 && Math.hypot(s.x - X, s.z - Z) < 60)) continue; if (this.tver) { const g = tverGeo(this.f, X, Z); if (Math.hypot(g[0] + 6, g[1] - 158) < 48 || Math.hypot(g[0] + 122, g[1] + 215) < 44 || (d < 46 && TV.quay(...g))) continue; }
+      const X = x + (r() - .5) * st, Z = z + (r() - .5) * st, k = n.pick(n.K, X, Z), d = n.at(n.D, X, Z), u = r(); if (d < 5 || this.signs.some(s => Math.hypot(s.x - X, s.z - Z) < 16 || Math.abs((X - s.x) * s.n[1] - (Z - s.z) * s.n[0]) < 6 + s.W * 1.7 && (X - s.x) * s.n[0] + (Z - s.z) * s.n[1] > 0 && Math.hypot(s.x - X, s.z - Z) < 60)) continue; if (this.tver) { const g = tverGeo(this.f, X, Z); if (Math.hypot(g[0] + 6, g[1] - 158) < 48 || Math.hypot(g[0] + 122, g[1] + 215) < 44 || (d < 46 && TV.quay(...g))) continue; }
       const p = k === LAND.wood ? (d < 160 ? .95 : .5) : k === LAND.town ? .10 : k === LAND.grass ? .06 : k === LAND.farm || k === LAND.road || k === LAND.sand ? 0 : d < 34 ? .13 : .02; if (u > p) continue;
       let q = r(), i = 0; while (i < sets.length - 1 && q > sets[i][2]) { q -= sets[i][2]; i++; } spots[i].push(X, this.h(X, Z), Z, .7 + r() * .6);
     }
@@ -209,7 +209,7 @@ class Shore {
     const o = s.g = new THREE.Group(), face = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, roughness: .55 }), gray = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: .6, metalness: .3 }), put = (G, M, x, y, z) => { const m = new THREE.Mesh(G, M); m.position.set(x, y, z); o.add(m); return m; };
     put(new THREE.PlaneGeometry(W, 1.55), face, 0, 2.55, .035); put(new THREE.BoxGeometry(W + .03, 1.58, .05), gray, 0, 2.55, 0); for (const x of W > 2.6 ? [-W * .32, W * .32] : [0]) put(new THREE.CylinderGeometry(.045, .045, 4.2, 10), gray, x, 1.2, -.06);
     if (this.paint === 'snow') put(new THREE.BoxGeometry(W + .02, .09, .13), new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: .95 }), 0, 3.38, 0);
-    s.m = face; s.yaw = Math.atan2(s.n[0], s.n[1]); o.position.set(s.x, this.h(s.x, s.z), s.z); o.rotation.y = s.yaw; this.group.add(o);
+    s.W = W; s.m = face; s.yaw = Math.atan2(s.n[0], s.n[1]); o.position.set(s.x, this.h(s.x, s.z), s.z); o.rotation.y = s.yaw; this.group.add(o);
   }
   // Табличка повёрнута к яхте, а издалека чуть крупнее, чтобы название читалось.
   look3(p) { for (const s of this.signs || []) { const x = p.x - s.x, z = p.z - s.z, d = Math.hypot(x, z), a = Math.atan2(x, z) - s.yaw; s.g.rotation.y = s.yaw + clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.15, 1.15); s.g.scale.setScalar(clamp(d / 66, 1, 4)); } }
