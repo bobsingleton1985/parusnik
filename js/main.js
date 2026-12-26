@@ -6,7 +6,7 @@
   const DAY = { land: '#e6ebe8', wood: '#c3d3c6', ice: '#f7fbfd', town: '#d9dcda', water: '#2f86a8', river: '#2f86a8', edge: '#24708f', road: '#ffffff', house: '#c9cbc9', line: '#8fa3a5', ink: '#12303c', halo: '#f4f8f7', sea: '#dff1f7', plan: '#0d3a4c', wind: '255,255,255' };
   const NIGHT = { land: '#1b2f38', wood: '#1f3a3c', ice: '#3d5560', town: '#2a3d46', water: '#08202f', river: '#0b293b', edge: '#123a50', road: '#3b5561', house: '#33474f', line: '#4b6a76', ink: '#e2eef2', halo: '#10232c', sea: '#7fb2c6', plan: '#bfe3ee', wind: '170,220,240' };
   const TRACK = '#ff4a36';
-  let map, voy, route, trip = null, pal = NIGHT, dark = true, offset = 3 * 3600, eta = null, boatEl, portsEl = [];
+  let map, voy, route, trip = null, pal = NIGHT, dark = true, offset = 3 * 3600, zone = false, eta = null, boatEl, portsEl = [];
 
   const style = p => ({
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, plan: { type: 'geojson', data: planLine() }, track: { type: 'geojson', data: trackLine() } },
@@ -67,22 +67,28 @@
     const { c, p } = panel(); if (boatEl) { boatEl.setLngLat(p); boatEl.setRotation(c.go.course); }
     if (theme(p) && map.isStyleLoaded()) map.setStyle(style(pal));
   }
+  let fed = 0;
+  async function feed() {
+    fed = Date.now(); try { const j = await (await fetch('data/weather.json', { cache: 'no-cache' })).json(); voy.supply(j); if (j.offset != null) { offset = j.offset; zone = true; } } catch (e) { /* прогноза на сайте нет, спросим погоду сами */ }
+  }
   async function minute() {
-    try { await voy.run(Date.now()); eta = voy.ahead(); map.getSource('track')?.setData(trackLine()); map.getSource('plan')?.setData(planLine()); } catch (e) { console.warn(e); }
+    try { if (Date.now() - fed > 3 * 36e5) await feed(); await voy.run(Date.now()); eta = voy.ahead(); map.getSource('track')?.setData(trackLine()); map.getSource('plan')?.setData(planLine()); } catch (e) { console.warn(e); }
   }
 
   // ---------- ветер на карте ----------
   const field = { cells: new Map(), step: 1 };
   async function gather() {
-    if (!$('bWind').classList.contains('on')) return; const b = map.getBounds(), w = Math.min(360, b.getEast() - b.getWest()), st = [.1, .25, .5, 1, 2, 4, 8, 15, 30].find(q => w / q <= 9) || 30, pts = [], keys = [];
+    if (!$('bWind').classList.contains('on')) return; field.own = local(); if (field.own) return; const b = map.getBounds(), w = Math.min(360, b.getEast() - b.getWest()), st = [.1, .25, .5, 1, 2, 4, 8, 15, 30].find(q => w / q <= 9) || 30, pts = [], keys = [];
     if (st !== field.step) { field.cells.clear(); field.step = st; }
     for (let y = Math.floor(b.getSouth() / st); y <= Math.ceil(b.getNorth() / st); y++) for (let x = Math.floor(b.getWest() / st); x <= Math.ceil(b.getEast() / st); x++) { const k = x + '/' + y; if (Math.abs(y * st) < 85 && !field.cells.has(k)) { keys.push(k); pts.push([x * st, y * st]); } }
-    for (let i = 0; i < pts.length && i < 160; i += 80) {
+    for (let i = 0; i < pts.length && i < 80; i += 80) {
       const P = pts.slice(i, i + 80), q = keys.slice(i, i + 80); q.forEach(k => field.cells.set(k, null));
       try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${P.map(p => p[1].toFixed(2))}&longitude=${P.map(p => (((p[0] + 540) % 360 + 360) % 360 - 180).toFixed(2))}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`); if (!r.ok) throw new Error(r.status); const j = await r.json(); [].concat(j).forEach((o, n) => { const a = o.current.wind_direction_10m * VOY.D, s = o.current.wind_speed_10m; field.cells.set(q[n], [-s * Math.sin(a), -s * Math.cos(a)]); }); } catch (e) { q.forEach(k => field.cells.delete(k)); break; }
     }
   }
-  function blow(lon, lat) { const s = field.step, x = lon / s, y = lat / s, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (p, q) => field.cells.get(p + '/' + q), A = g(i, j), B = g(i + 1, j), C = g(i, j + 1), D = g(i + 1, j + 1); if (!A || !B || !C || !D) return null; return [0, 1].map(n => (A[n] * (1 - a) + B[n] * a) * (1 - b) + (C[n] * (1 - a) + D[n] * a) * b); }
+  // Рядом с яхтой ветер уже известен, сервис погоды спрашиваем только для больших карт.
+  function local() { const b = map.getBounds(), q = live(), p = route.place(q.s, q.y), c = b.getCenter(), x = Math.abs(VOY.wrap(p[0] - c.lng)), y = Math.abs(p[1] - c.lat), wx = q.go.wx; if (!wx || b.getNorth() - b.getSouth() > 2.5 || Math.hypot(x, y) > 3) return null; const a = wx.wd * VOY.D; return [-wx.ws * Math.sin(a), -wx.ws * Math.cos(a)]; }
+  function blow(lon, lat) { if (field.own) return field.own; const s = field.step, x = lon / s, y = lat / s, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (p, q) => field.cells.get(p + '/' + q), A = g(i, j), B = g(i + 1, j), C = g(i, j + 1), D = g(i + 1, j + 1); if (!A || !B || !C || !D) return null; return [0, 1].map(n => (A[n] * (1 - a) + B[n] * a) * (1 - b) + (C[n] * (1 - a) + D[n] * a) * b); }
   function streaks() {
     const c = $('air'), g = c.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let P = [], W = 0, H = 0, last = 0, moving = false;
     const size = () => { const r = Math.min(2, devicePixelRatio); W = innerWidth; H = innerHeight; c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); P = Array.from({ length: Math.min(420, W * H / 2400) }, () => ({ x: Math.random() * W, y: Math.random() * H, n: Math.random() * 90 })); }; size(); addEventListener('resize', size);
@@ -115,6 +121,7 @@
   async function start() {
     route = new VOY.Route(await (await fetch('data/route.json')).json()); voy = new VOY.Voyage(route, DEPART, VOY.openMeteo);
     try { voy.restore(await (await fetch('data/log.json', { cache: 'no-cache' })).json()); } catch (e) { /* журнала ещё нет */ }
+    await feed();
     let ok = true; try { await voy.run(Date.now()); eta = voy.ahead(); } catch (e) { ok = false; console.warn(e); }
     const c = live(), p = route.place(c.s, c.y); pal = null; theme(p);
     map = new maplibregl.Map({ container: 'map', style: style(pal), center: [p[0], p[1]], zoom: 11.2, attributionControl: false, dragRotate: false, pitchWithRotate: false, maxZoom: 17 }); map.touchZoomRotate.disableRotation(); map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> · <a href="https://open-meteo.com/" target="_blank">Погода: Open-Meteo</a> (CC BY 4.0) · Рельеф и глубины: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Terrain Tiles</a>, ETOPO1 (NOAA)' }), 'top-left');
@@ -123,7 +130,7 @@
     boatEl = new maplibregl.Marker({ element: e, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(p).addTo(map);
     for (const o of route.ports) { const b = document.createElement('button'); b.className = 'port'; b.setAttribute('aria-label', o.name); const q = route.point(o.s), pop = new maplibregl.Popup({ offset: 12, closeButton: false }); b.onclick = v => { v.stopPropagation(); const past = voy.passed(o.s), t = past ?? eta?.(o.s), d = document.createElement('div'); d.innerHTML = '<b></b><span></span>'; d.children[0].textContent = o.name; d.children[1].textContent = o.s < 1 ? new Date(DEPART).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : t ? (past ? '' : '≈ ') + new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(new Date(t).getFullYear() > 2026 && t - Date.now() > 6e9 ? { year: 'numeric' } : {}) }) : ''; pop.setDOMContent(d).setLngLat(q).addTo(map); }; b.classList.toggle('past', o.s <= c.s); new maplibregl.Marker({ element: b }).setLngLat([q[0], q[1]]).addTo(map); }
     panel(); streaks(); map.once('idle', gather); setInterval(tick, 1000); setInterval(minute, 60e3);
-    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p[1].toFixed(2)}&longitude=${p[0].toFixed(2)}&current=temperature_2m&timezone=auto`).then(r => r.json()).then(j => { offset = j.utc_offset_seconds ?? Math.round(p[0] / 15) * 3600; panel(); }).catch(() => { });
+    if (!zone) fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p[1].toFixed(2)}&longitude=${p[0].toFixed(2)}&current=temperature_2m&timezone=auto`).then(r => r.json()).then(j => { offset = j.utc_offset_seconds ?? Math.round(p[0] / 15) * 3600; panel(); }).catch(() => { });
     $('bBoat').onclick = () => { const q = live(); map.flyTo({ center: route.place(q.s, q.y).slice(0, 2), zoom: Math.max(11.2, map.getZoom()) }); };
     $('bWorld').onclick = () => { const L = planLine().geometry.coordinates.concat(trackLine().geometry.coordinates), b = L.reduce((a, q) => a.extend(q), new maplibregl.LngLatBounds(L[0], L[0])); map.fitBounds(b, { padding: { top: 70, left: 40, right: 80, bottom: 150 } }); };
     $('bWind').onclick = () => { const on = $('bWind').classList.toggle('on'); $('bWind').setAttribute('aria-pressed', on); $('air').hidden = !on; if (on) gather(); };

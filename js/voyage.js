@@ -120,6 +120,9 @@
     // Судовой журнал: сайт раз в несколько часов сам сохраняет пройденное, и новому гостю не нужно считать путь с первого дня.
     save() { return { v: 1, state: this.state, log: thin(this.log, this.route) }; }
     restore(j) { if (j?.v !== 1 || !(j.state.t >= this.depart) || (j.state.t - this.depart) % STEP) return false; this.state = { ...j.state }; this.log = j.log.map(l => l.slice()); return true; }
+    // Прогноз на четверо суток вперёд сайт хранит сам (data/weather.json), и гостю не нужно обращаться к сервису погоды.
+    stock() { return { v: 1, loaded: this.loaded, rows: this.wx.rows }; }
+    supply(j) { if (j?.v !== 1 || !j.rows?.length || !(j.loaded > this.state.t)) return false; this.wx.rows = j.rows; this.loaded = j.loaded; return true; }
     // Один запрос закрывает четверо суток хода вперёд.
     async load(t0, s0, days = 4) {
       // Точки погоды стоят на пути через ровные 80 км, поэтому расчёт не зависит от того, когда открыли сайт.

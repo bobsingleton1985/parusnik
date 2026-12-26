@@ -139,7 +139,10 @@ class Trip extends Game {
     const turned = c.go.wx ? Math.abs(VOY.wrap(c.go.wx.wd - this.frameW)) > 14 : false; if (!this.busy && (Math.max(Math.abs(S.x), Math.abs(S.z)) > SIZE / 2 - 420 || turned)) this.rebuild(c).catch(e => { console.warn(e); this.busy = true; setTimeout(() => { this.busy = false; }, 30000); });
   }
   camera(dt) {
-    super.camera(dt); const C = this.cam; if (this.view !== 'orb') return;
+    super.camera(dt); const C = this.cam;
+    // Ближняя граница кадра: чем она дальше, тем точнее глубина вдали. При 9 см дома за километр мерцали.
+    const hand = this.view === 'crew' ? this.boat.crew.act || this.boat.crew.near > .02 : this.view === 'fp' ? this.me.act || this.me.near > .02 : false; C.near = this.view === 'orb' ? 1.2 : hand ? C.near : Math.max(C.near, .14); C.updateProjectionMatrix();
+    if (this.view !== 'orb') return;
     const g = bed(C.position.x, C.position.z) + 1.6; if (g > C.position.y) { C.position.y = g; C.lookAt(this.sim.x, this.sim.y + 2.7, this.sim.z); C.updateMatrixWorld(true); }
   }
   render(dt) {
@@ -154,6 +157,6 @@ class Trip extends Game {
   }
 }
 // Модели людей и голоса грузятся отдельно, чтобы вид открылся быстрее.
-const WARDROBE = { SAILOR: 'js/game/sailor-model.js', PLAYER: 'js/game/player-model.js' };
+const WARDROBE = { SAILOR: 'js/game/sailor-model.js', PLAYER: 'js/game/player-model.js', SAILOR_COLD: 'js/game/sailor-cold.js', PLAYER_COLD: 'js/game/player-cold.js' };
 const scripts = {};
 function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }

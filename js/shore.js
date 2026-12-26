@@ -94,6 +94,12 @@ function glowTex() { if (glow) return glow; const c = document.createElement('ca
 
 const NEARL = ['water', 'waterway', 'landcover', 'landuse', 'transportation', 'building'], MIDL = ['water', 'waterway', 'landcover', 'landuse', 'transportation'], FARL = ['water', 'landcover', 'landuse'];
 
+// Плитки карты заходят друг на друга, и дом на стыке попадает в обе. Обрезаем по краю плитки, иначе стены совпадают и окна мерцают.
+function clip(r) {
+  if (r.every(p => p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1)) return r;
+  let q = r.slice(0, -1); for (const [k, lim, s] of [[0, 0, 1], [0, 1, -1], [1, 0, 1], [1, 1, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], A = (a[k] - lim) * s >= 0, B = (b[k] - lim) * s >= 0, f = (lim - a[k]) / (b[k] - a[k] || 1); if (A) o.push(a); if (A !== B) o.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } q = o; }
+  return q.length < 3 ? [] : [...q, q[0]];
+}
 class Shore {
   // look: {temp, snow, lat, month, night}
   constructor(frame, line, look) { this.f = frame; this.line = line; this.look = look; this.group = new THREE.Group(); this.lights = []; }
@@ -178,7 +184,7 @@ class Shore {
         if (f.type !== 3 || f.tags.hide_3d) continue; const outer = []; let hole = false;
         // кольца идут подряд: внешнее, затем его дворы; знак площади различает их
         const area = r => { let s = 0; for (let i = 0; i < r.length - 1; i++) s += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return s / 2; };
-        for (const r of f.g) { const A = area(r); if (A > 0) outer.push([r]); else if (outer.length) outer[outer.length - 1].push(r); }
+        for (const g of f.g) { const r = clip(g), A = area(r); if (r.length < 4) continue; if (A > 0) outer.push([r]); else if (outer.length) outer[outer.length - 1].push(r); }
         for (const rings of outer) {
           const R = rings.map(r => r.slice(0, -1).map(G)), q = R[0]; if (q.length < 3) continue; const cx = q.reduce((s, p) => s + p[0], 0) / q.length, cz = q.reduce((s, p) => s + p[1], 0) / q.length; if (Math.hypot(cx, cz) > far) continue;
           let S = 0; for (let i = 0; i < q.length; i++) { const p = q[i], w = q[(i + 1) % q.length]; S += p[0] * w[1] - w[0] * p[1]; } S = Math.abs(S / 2); if (S < 14) continue;
@@ -198,6 +204,12 @@ class Shore {
     this.houseCount = count; if (!count) return;
     const mk = (p, n, c, u, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); if (u) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); const o = new THREE.Mesh(g, m); this.group.add(o); return o; }, F = facades();
     this.wall = new THREE.MeshStandardMaterial({ map: F.map, emissiveMap: F.lit, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: .9, side: THREE.DoubleSide, envMapIntensity: .7 });
+    // Вдали окно меньше точки экрана и мерцает при качке: плавно заменяем рисунок окон ровным тёплым светом стены.
+    this.wall.onBeforeCompile = s => {
+      const far = 'float wpx=max(length(dFdx(UV)),length(dFdy(UV)))*8.;float wfar=smoothstep(.10,.34,wpx);';
+      s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `{${far.replaceAll('UV', 'vEmissiveMapUv')}vec3 lit=texture2D(emissiveMap,vEmissiveMapUv,.6).rgb;totalEmissiveRadiance*=mix(min(lit,vec3(.8)),vec3(.040,.027,.015),wfar);}`)
+        .replace('#include <map_fragment>', `{${far.replaceAll('UV', 'vMapUv')}diffuseColor.rgb*=mix(texture2D(map,vMapUv,.4).rgb,vec3(.66,.655,.65),wfar);}`);
+    };
     mk(P, N, C, U, this.wall); mk(rp, rn, rc, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide, envMapIntensity: .7 }));
   }
   roads(T) {
