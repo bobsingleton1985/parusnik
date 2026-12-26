@@ -87,12 +87,16 @@ function facades() {
   a.fillStyle = '#e9e6e0'; a.fillRect(0, 0, N, N); b.fillStyle = '#000'; b.fillRect(0, 0, N, N);
   for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const x = i * q + q * .29, y = j * q + q * .24, w = q * .42, h = q * .5; a.fillStyle = '#fbfaf7'; a.fillRect(x - 3, y - 3, w + 6, h + 7); a.fillStyle = `rgb(${50 + r() * 26},${60 + r() * 26},${74 + r() * 24})`; a.fillRect(x, y, w, h); a.fillStyle = '#f4f2ee'; a.fillRect(x + w / 2 - 1, y, 2, h); if (r() < .4) { b.fillStyle = `rgb(255,${176 + r() * 60 | 0},${92 + r() * 90 | 0})`; b.globalAlpha = .35 + .65 * r(); b.fillRect(x, y, w, h); b.globalAlpha = 1; } }
   const t = g => { const t = new THREE.CanvasTexture(g.canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  return facade = { map: t(a), lit: t(b) };
+  // старинный дом: штукатурка, высокие окна в белых наличниках
+  const c = mk(), d = mk(); c.fillStyle = '#f3f1ec'; c.fillRect(0, 0, N, N); d.fillStyle = '#2c2318'; d.fillRect(0, 0, N, N);      // стены чуть подсвечены фонарями
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const x = i * q + q * .33, y = j * q + q * .22, w = q * .34, h = q * .56; c.fillStyle = '#ffffff'; c.fillRect(x - 5, y - 6, w + 10, h + 11); c.fillStyle = '#d5d0c6'; c.fillRect(x - 7, y - 8, w + 14, 3); c.fillRect(x - 6, y + h + 4, w + 12, 3); c.fillStyle = `rgb(${42 + r() * 24},${52 + r() * 24},${64 + r() * 24})`; c.fillRect(x, y, w, h); c.fillStyle = '#f2f0ea'; c.fillRect(x + w / 2 - 1, y, 2, h); c.fillRect(x, y + h * .3, w, 2); if (r() < .42) { d.fillStyle = `rgb(255,${178 + r() * 50 | 0},${96 + r() * 70 | 0})`; d.globalAlpha = .4 + .6 * r(); d.fillRect(x, y, w, h); d.globalAlpha = 1; } }
+  a.fillStyle = 'rgba(70,70,74,.20)'; for (let i = 0; i < C; i++) { a.fillRect(i * q, 0, 1.5, N); a.fillRect(0, i * q, N, 1.5); }
+  return facade = { map: t(a), lit: t(b), map2: t(c), lit2: t(d) };
 }
 let glow = null;
-function glowTex() { if (glow) return glow; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.12, 'rgba(255,240,214,.9)'); k.addColorStop(.35, 'rgba(255,205,140,.22)'); k.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); return glow = new THREE.CanvasTexture(c); }
+function glowTex() { if (glow) return glow; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.12, 'rgba(255,240,214,.9)'); k.addColorStop(.22, 'rgba(255,212,150,.34)'); k.addColorStop(.4, 'rgba(255,200,134,.1)'); k.addColorStop(.65, 'rgba(255,194,120,.025)'); k.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); return glow = new THREE.CanvasTexture(c); }
 
-const NEARL = ['water', 'waterway', 'landcover', 'landuse', 'transportation', 'building'], MIDL = ['water', 'waterway', 'landcover', 'landuse', 'transportation'], FARL = ['water', 'landcover', 'landuse'];
+const NEARL = ['water', 'waterway', 'landcover', 'landuse', 'transportation', 'building', 'poi'], MIDL = ['water', 'waterway', 'landcover', 'landuse', 'transportation'], FARL = ['water', 'landcover', 'landuse'];
 
 // Плитки карты заходят друг на друга, и дом на стыке попадает в обе. Обрезаем по краю плитки, иначе стены совпадают и окна мерцают.
 function clip(r) {
@@ -100,6 +104,8 @@ function clip(r) {
   let q = r.slice(0, -1); for (const [k, lim, s] of [[0, 0, 1], [0, 1, -1], [1, 0, 1], [1, 1, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], A = (a[k] - lim) * s >= 0, B = (b[k] - lim) * s >= 0, f = (lim - a[k]) / (b[k] - a[k] || 1); if (A) o.push(a); if (A !== B) o.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } q = o; }
   return q.length < 3 ? [] : [...q, q[0]];
 }
+// Прямоугольник вокруг дома по его длинной стене.
+function obb(q) { let L = 0, d = [1, 0]; q.forEach((p, i) => { const w = q[(i + 1) % q.length], l = Math.hypot(w[0] - p[0], w[1] - p[1]); if (l > L) { L = l; d = [(w[0] - p[0]) / l, (w[1] - p[1]) / l]; } }); const e = [-d[1], d[0]]; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const p of q) { const s = p[0] * d[0] + p[1] * d[1], t = p[0] * e[0] + p[1] * e[1]; a0 = Math.min(a0, s); a1 = Math.max(a1, s); b0 = Math.min(b0, t); b1 = Math.max(b1, t); } if (b1 - b0 > a1 - a0) return { c: [d[0] * (a0 + a1) / 2 + e[0] * (b0 + b1) / 2, d[1] * (a0 + a1) / 2 + e[1] * (b0 + b1) / 2], d: e, l: b1 - b0, w: a1 - a0 }; return { c: [d[0] * (a0 + a1) / 2 + e[0] * (b0 + b1) / 2, d[1] * (a0 + a1) / 2 + e[1] * (b0 + b1) / 2], d, l: a1 - a0, w: b1 - b0 }; }
 class Shore {
   // look: {temp, snow, lat, month, night}
   constructor(frame, line, look) { this.f = frame; this.line = line; this.look = look; this.group = new THREE.Group(); this.lights = []; }
@@ -115,10 +121,14 @@ class Shore {
     for (const s of [this.near, this.mid, this.far]) { s.read(); await pause(); }
     // уровень воды: медиана высот на воде рядом с лодкой
     const lv = []; for (let i = 0; i < 400; i++) { const a = i * 2.4, r = 30 + i * 2.6, x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.near.at(this.near.D, x, z) < -12) lv.push(rn.at(x, z)); } lv.sort((a, b) => a - b); const level = this.level = open ? 0 : lv.length ? lv[lv.length >> 1] : rn.at(0, 0);
+    const tver = this.tver = TV.near(F);
     this.h = (x, z) => {                   // высота суши над водой
       const m = Math.max(Math.abs(x), Math.abs(z)), n = this.near, d = m < SH.near / 2 - 4 ? n.at(n.D, x, z) : m < SH.mid / 2 - 20 ? this.mid.at(this.mid.D, x, z) : this.far.at(this.far.D, x, z);
-      if (d < 0) return Math.max(-14, d * .16 - .1);
-      const r = (m < SH.mid / 2 - 20 ? rn : rf).at(x, z) - level;
+      const quay = tver && m < SH.near / 2 && d < 90 && d > -20 && TV.quay(...tverGeo(F, x, z));
+      if (d < 0) return Math.max(-14, d * .16 - .1 - (quay ? 1.4 : 0));
+      let r = (m < SH.mid / 2 - 20 ? rn : rf).at(x, z) - level;
+      if (quay) { if (r > 7) r = 7 + (r - 7) * .25; if (d < 14) return 3.7 * smooth(8, 14, d) - 1.5; const e = 2.2 + (d - 14) * .26; r = Math.max(r, Math.min(e, 7)); return lerp(e, Math.max(r, 2.2), smooth(16, 44, d)); }
+      if (tver && r > 7) r = 7 + (r - 7) * .25;
       return Math.min(d * .22, .9 + d * .012) + Math.max(0, r - .9) * smooth(0, m < SH.mid / 2 ? 45 : 500, d) + fbm(x * .02, z * .02, 2) * Math.min(d * .02, .6);
     };
     const bedNew = this.bed = new Float32Array(HN * HN);
@@ -129,8 +139,11 @@ class Shore {
     this.ground(this.mid, 30, SH.near / 2 - 12, SH.mid / 2, 1); await pause();
     this.ground(this.far, 280, SH.mid / 2 - 150, SH.far / 2, 1); await pause();
     this.trees(); await pause();
-    this.houses(T); await pause();
-    this.roads(T);
+    const K = new Kit(F), lamps = []; K.snow = this.paint === 'snow'; this.lots(T, K);
+    this.houses(T, K); await pause();
+    if (tver) { tverCentre(this, K, lamps); graniteQuay(this, K, T, lamps); await pause(); }
+    if (K.P.length) { const o = K.mesh(); this.lit = o.userData.lit; this.group.add(o); }
+    this.roads(T, lamps);
     return this;
   }
   ground(sh, st, hole, half, canopy) {
@@ -161,7 +174,7 @@ class Shore {
     const r = rng(77), lat = Math.abs(this.look.lat), cold = this.look.temp < 7, sets = lat > 50 ? [['spruce', 15, cold ? .5 : .36], ['pine', 17, cold ? .14 : .2], [cold ? 'bare' : 'leaf', 13, cold ? .36 : .44]] : lat > 43 ? [[cold ? 'bare' : 'leaf', 12, .8], ['pine', 14, .2]] : lat > 25 ? [['cypress', 11, .2], ['olive', 6, .4], ['pine', 12, .4]] : [['palm', 11, .45], ['leaf', 12, .55]];
     const spots = sets.map(() => []), n = this.near, half = SIZE / 2 - 10, st = 8.5;
     for (let z = -half; z < half; z += st) for (let x = -half; x < half; x += st) {
-      const X = x + (r() - .5) * st, Z = z + (r() - .5) * st, k = n.pick(n.K, X, Z), d = n.at(n.D, X, Z), u = r(); if (d < 5) continue;
+      const X = x + (r() - .5) * st, Z = z + (r() - .5) * st, k = n.pick(n.K, X, Z), d = n.at(n.D, X, Z), u = r(); if (d < 5) continue; if (this.tver) { const g = tverGeo(this.f, X, Z); if (Math.hypot(g[0] + 6, g[1] - 158) < 48 || Math.hypot(g[0] + 122, g[1] + 215) < 44 || (d < 46 && TV.quay(...g))) continue; }
       const p = k === LAND.wood ? (d < 160 ? .95 : .5) : k === LAND.town ? .10 : k === LAND.grass ? .06 : k === LAND.farm || k === LAND.road || k === LAND.sand ? 0 : d < 34 ? .13 : .02; if (u > p) continue;
       let q = r(), i = 0; while (i < sets.length - 1 && q > sets[i][2]) { q -= sets[i][2]; i++; } spots[i].push(X, this.h(X, Z), Z, .7 + r() * .6);
     }
@@ -173,9 +186,16 @@ class Shore {
     });
     this.treeCount = spots.reduce((a, s) => a + s.length / 4, 0);
   }
-  houses(T) {
-    const P = [], N = [], U = [], C = [], rp = [], rn = [], rc = [], snow = this.paint === 'snow', far = 2600; let count = 0;
-    const walls = [[232, 220, 196], [214, 196, 170], [226, 226, 222], [196, 160, 136], [208, 206, 196], [184, 196, 204], [222, 204, 150], [176, 124, 104]], wood = [[126, 96, 66], [96, 118, 96], [92, 116, 142], [150, 122, 84], [170, 150, 118]], roofs = snow ? [[224, 231, 240], [212, 220, 230]] : [[112, 70, 56], [92, 92, 96], [128, 82, 62], [78, 88, 82]];
+  // Чьи дома строим особо: храмы по отметкам карты, в Твери ещё «Звезда».
+  lots(T) {
+    this.lot = []; const seen = new Set();
+    for (const [t, z, x, y] of T) for (const f of t.poi || []) { if (f.tags.class !== 'place_of_worship') continue; const kind = creed(f.tags), g = Array.isArray(f.g[0][0]) ? f.g[0][0] : f.g[0]; if (!kind || g[0] < 0 || g[0] > 1 || g[1] < 0 || g[1] > 1) continue; const lon = TILES.x2lon(x + g[0], z), lat = TILES.y2lat(y + g[1], z), p = this.f.xz(lon, lat), key = Math.round(p[0] / 14) + '/' + Math.round(p[1] / 14); if (seen.has(key) || /асовня/.test(f.tags['name:ru'] || f.tags.name || '')) continue; seen.add(key); this.lot.push({ p, kind, lon, lat, name: f.tags['name:ru'] || f.tags.name || '' }); }
+    if (this.tver) for (const [e, s] of TV.own) this.lot.push({ p: this.f.xz(TVER.lon + e / TVER.kx, TVER.lat - s / TVER.ky), kind: 'own' });
+  }
+  taken(q) { const inn = p => { let i = false; for (let a = 0, b = q.length - 1; a < q.length; b = a++) if ((q[a][1] > p[1]) !== (q[b][1] > p[1]) && p[0] < (q[b][0] - q[a][0]) * (p[1] - q[a][1]) / (q[b][1] - q[a][1]) + q[a][0]) i = !i; return i; }; return this.lot.find(l => inn(l.p)); }
+  houses(T, K) {
+    const old = { P: [], N: [], U: [], C: [] }, now = { P: [], N: [], U: [], C: [] }, rp = [], rn = [], rc = [], snow = this.paint === 'snow', far = 2600; let count = 0;
+    const plaster = [[232, 204, 138], [238, 224, 190], [228, 186, 164], [204, 216, 194], [196, 210, 224], [240, 238, 232], [216, 172, 124], [234, 214, 160]], walls = [[232, 220, 196], [214, 196, 170], [226, 226, 222], [196, 160, 136], [208, 206, 196], [184, 196, 204], [222, 204, 150], [176, 124, 104]], wood = [[126, 96, 66], [96, 118, 96], [92, 116, 142], [150, 122, 84], [170, 150, 118]], roofs = snow ? [[224, 231, 240], [212, 220, 230]] : [[112, 70, 56], [92, 92, 96], [128, 82, 62], [78, 88, 82]];
     const lin = c => { const v = c / 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
     const tri = (A, NN, CC, a, b, c, n, col) => { A.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { NN.push(...n); CC.push(...col); } };
     for (const [t, z, x, y] of T) {
@@ -188,10 +208,19 @@ class Shore {
         for (const rings of outer) {
           const R = rings.map(r => r.slice(0, -1).map(G)), q = R[0]; if (q.length < 3) continue; const cx = q.reduce((s, p) => s + p[0], 0) / q.length, cz = q.reduce((s, p) => s + p[1], 0) / q.length; if (Math.hypot(cx, cz) > far) continue;
           let S = 0; for (let i = 0; i < q.length; i++) { const p = q[i], w = q[(i + 1) % q.length]; S += p[0] * w[1] - w[0] * p[1]; } S = Math.abs(S / 2); if (S < 14) continue;
+          // церковь внутри большого дома: дом как дом
+          const spot = this.lot.length ? this.taken(q) : null, lot = spot && spot.kind !== 'own' && S > 1600 && !/обор|athedral/.test(spot.name) ? null : spot; if (lot) { if (lot.kind !== 'own' && S > 40 && S < 7000 && !lot.done) { lot.done = true; lot.S = S; let y = 99; for (const p of q) y = Math.min(y, this.h(p[0], p[1])); temple(K, q, Math.max(.4, y), lot.kind, lot.lon, lot.lat, lot.name); } continue; }
           let g0 = 99; for (const p of q) g0 = Math.min(g0, this.h(p[0], p[1])); if (g0 < .1) g0 = .4;
-          const E = this.f.ll(cx, cz), u = hash2(Math.round(E[0] * 2e4) % 9973, Math.round(E[1] * 4e4) % 9967), small = S < 230 && (f.tags.render_height || 5) < 7, H = small ? 3.1 + 1.6 * u : Math.max(3.4, f.tags.render_height || 5), y0 = g0 - .6, y1 = g0 + H, m0 = f.tags.render_min_height > 1 ? g0 + f.tags.render_min_height : y0, col = (small ? wood : walls)[Math.floor(u * 97) % (small ? wood : walls).length].map(lin), rf = roofs[Math.floor(u * 53) % roofs.length].map(lin);
-          for (const r of R) { let s = Math.floor(u * 8) * 3; const sg = Math.sign(r.reduce((s, p, i) => { const w = r[(i + 1) % r.length]; return s + p[0] * w[1] - w[0] * p[1]; }, 0)) * (r === q ? 1 : -1); for (let i = 0; i < r.length; i++) { const p = r[i], w = r[(i + 1) % r.length], l = Math.hypot(w[0] - p[0], w[1] - p[1]); if (l < .3) continue; const nx = (w[1] - p[1]) / l * sg, nz = -(w[0] - p[0]) / l * sg, k = 1 / 26, v = q => (q - g0) / 25; P.push(p[0], m0, p[1], w[0], m0, w[1], w[0], y1, w[1], p[0], m0, p[1], w[0], y1, w[1], p[0], y1, p[1]); for (let j = 0; j < 6; j++) { N.push(nx, 0, nz); C.push(...col); } const a = s * k, b = (s + Math.max(1, Math.round(l / 3.25)) * 3.25) * k; U.push(a, v(m0), b, v(m0), b, v(y1), a, v(m0), b, v(y1), a, v(y1)); s += Math.round(l); } }
-          if (small && q.length <= 8) {      // двускатная крыша по длинной стороне
+          const E = this.f.ll(cx, cz), u = hash2(Math.round(E[0] * 2e4) % 9973, Math.round(E[1] * 4e4) % 9967), small = S < 230 && (f.tags.render_height || 5) < 7, H = small ? 3.1 + 1.6 * u : Math.max(3.4, f.tags.render_height || 5), y0 = g0 - .6, y1 = g0 + H, m0 = f.tags.render_min_height > 1 ? g0 + f.tags.render_min_height : y0, aged = !small && H <= 15 && S < 2600, set = small ? wood : aged ? plaster : walls, { P, N, U, C } = aged ? old : now, rows = Math.max(1, Math.round(H / 3.9)) / H / 8, col = set[Math.floor(u * 97) % set.length].map(lin), rf = roofs[Math.floor(u * 53) % roofs.length].map(lin);
+          for (const r of R) { let s = Math.floor(u * 8) * 3; const sg = Math.sign(r.reduce((s, p, i) => { const w = r[(i + 1) % r.length]; return s + p[0] * w[1] - w[0] * p[1]; }, 0)) * (r === q ? 1 : -1); for (let i = 0; i < r.length; i++) { const p = r[i], w = r[(i + 1) % r.length], l = Math.hypot(w[0] - p[0], w[1] - p[1]); if (l < .3) continue; const nx = (w[1] - p[1]) / l * sg, nz = -(w[0] - p[0]) / l * sg, k = 1 / 26, v = q => aged ? (q - g0) * rows : (q - g0) / 25; P.push(p[0], m0, p[1], w[0], m0, w[1], w[0], y1, w[1], p[0], m0, p[1], w[0], y1, w[1], p[0], y1, p[1]); for (let j = 0; j < 6; j++) { N.push(nx, 0, nz); C.push(...col); } const a = s * k, b = (s + Math.max(1, Math.round(l / 3.25)) * 3.25) * k; U.push(a, v(m0), b, v(m0), b, v(y1), a, v(m0), b, v(y1), a, v(y1)); s += Math.round(l); } }
+          if (aged) for (const [h, t, o] of [[y1 - .55, .6, .35], [g0 + H / Math.max(1, Math.round(H / 3.9)) - .1, .22, .12]]) q.forEach((p, i) => {      // карниз и поясок
+            if (o < .2 && H < 6) return; const w = q[(i + 1) % q.length], l = Math.hypot(w[0] - p[0], w[1] - p[1]); if (l < .5) return; const X = (w[0] - p[0]) / l, Z = (w[1] - p[1]) / l; for (const g of [-1, 1]) { const n = [Z * g, 0, -X * g], a = [p[0] - X * o + n[0] * o, p[1] - Z * o + n[2] * o], b = [w[0] + X * o + n[0] * o, w[1] + Z * o + n[2] * o], white = [.82, .81, .77]; tri(rp, rn, rc, [a[0], h, a[1]], [b[0], h, b[1]], [b[0], h + t, b[1]], n, white); tri(rp, rn, rc, [a[0], h, a[1]], [b[0], h + t, b[1]], [a[0], h + t, a[1]], n, white); } });
+          const hip = aged && q.length <= 14 ? obb(q) : null;
+          if (hip && S > hip.w * hip.l * .74) {      // вальмовая железная крыша старинного дома
+            const { c: k0, d, w, l } = hip, e = [-d[1], d[0]], A = l / 2 + .5, B = w / 2 + .5, R = Math.min(w * .26, 4), J = Math.max(0, A - B), W = (s, t, h) => [k0[0] + d[0] * s + e[0] * t, y1 + h, k0[1] + d[1] * s + e[1] * t], s1 = R / Math.hypot(R, B), c1 = B / Math.hypot(R, B);
+            for (const g of [-1, 1]) { const n = [e[0] * g * s1, c1, e[1] * g * s1], m = [d[0] * g * s1, c1, d[1] * g * s1]; tri(rp, rn, rc, W(-A, g * B, 0), W(A, g * B, 0), W(J, 0, R), n, rf); tri(rp, rn, rc, W(-A, g * B, 0), W(J, 0, R), W(-J, 0, R), n, rf); tri(rp, rn, rc, W(g * A, -B, 0), W(g * A, B, 0), W(g * J, 0, R), m, rf); }
+            for (const s of [-.5, .45]) { const p = W(l * s * .6, w * .12, R * .5), t = R * .5 + 1.3; for (const [i, j] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const a = [i * .4 - j * .4, j * .4 + i * .4], b = [i * .4 + j * .4, j * .4 - i * .4]; tri(rp, rn, rc, [p[0] + a[0], p[1], p[2] + a[1]], [p[0] + b[0], p[1], p[2] + b[1]], [p[0] + b[0], p[1] + t, p[2] + b[1]], [i, 0, j], [.2, .1, .07]); tri(rp, rn, rc, [p[0] + a[0], p[1], p[2] + a[1]], [p[0] + b[0], p[1] + t, p[2] + b[1]], [p[0] + a[0], p[1] + t, p[2] + a[1]], [i, 0, j], [.2, .1, .07]); } }
+          } else if (small && q.length <= 8) {      // двускатная крыша по длинной стороне
             let L = 0, d = [1, 0]; q.forEach((p, i) => { const w = q[(i + 1) % q.length], l = Math.hypot(w[0] - p[0], w[1] - p[1]); if (l > L) { L = l; d = [(w[0] - p[0]) / l, (w[1] - p[1]) / l]; } });
             const e = [-d[1], d[0]]; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const p of q) { const s = (p[0] - cx) * d[0] + (p[1] - cz) * d[1], t = (p[0] - cx) * e[0] + (p[1] - cz) * e[1]; a0 = Math.min(a0, s); a1 = Math.max(a1, s); b0 = Math.min(b0, t); b1 = Math.max(b1, t); }
             a0 -= .4; a1 += .4; b0 -= .5; b1 += .5; const bm = (b0 + b1) / 2, rh = (b1 - b0) * .36, W = (s, t, h) => [cx + d[0] * s + e[0] * t, y1 - .12 + h, cz + d[1] * s + e[1] * t], c = Math.cos(.62), sn = Math.sin(.62);
@@ -203,17 +232,17 @@ class Shore {
     }
     this.houseCount = count; if (!count) return;
     const mk = (p, n, c, u, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); if (u) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); const o = new THREE.Mesh(g, m); this.group.add(o); return o; }, F = facades();
-    this.wall = new THREE.MeshStandardMaterial({ map: F.map, emissiveMap: F.lit, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: .9, side: THREE.DoubleSide, envMapIntensity: .7 });
+    this.glass = [now, old].map((w, i) => { if (!w.P.length) return null; const mat = new THREE.MeshStandardMaterial({ map: i ? F.map2 : F.map, emissiveMap: i ? F.lit2 : F.lit, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: .9, side: THREE.DoubleSide, envMapIntensity: .7 });
     // Вдали окно меньше точки экрана и мерцает при качке: плавно заменяем рисунок окон ровным тёплым светом стены.
-    this.wall.onBeforeCompile = s => {
+    mat.onBeforeCompile = s => {
       const far = 'float wpx=max(length(dFdx(UV)),length(dFdy(UV)))*8.;float wfar=smoothstep(.38,.95,wpx);';
       s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `{${far.replaceAll('UV', 'vEmissiveMapUv')}vec3 lit=texture2D(emissiveMap,vEmissiveMapUv,.6).rgb;totalEmissiveRadiance*=mix(min(lit,vec3(.8)),vec3(.060,.041,.023),wfar);}`)
         .replace('#include <map_fragment>', `{${far.replaceAll('UV', 'vMapUv')}diffuseColor.rgb*=mix(texture2D(map,vMapUv,.4).rgb,vec3(.66,.655,.65),wfar);}`);
     };
-    mk(P, N, C, U, this.wall); mk(rp, rn, rc, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide, envMapIntensity: .7 }));
+    mk(w.P, w.N, w.C, w.U, mat); return mat; }).filter(Boolean); mk(rp, rn, rc, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide, envMapIntensity: .7 }));
   }
-  roads(T) {
-    const lamps = [], deck = [], di = []; let v = 0;
+  roads(T, lamps) {
+    const deck = [], di = []; let v = 0;
     for (const [t, z, x, y] of T) {
       const o = this.f.xz(TILES.x2lon(x, z), TILES.y2lat(y, z)), a = this.f.xz(TILES.x2lon(x + 1, z), TILES.y2lat(y, z)), b = this.f.xz(TILES.x2lon(x, z), TILES.y2lat(y + 1, z)), G = q => [o[0] + (a[0] - o[0]) * q[0] + (b[0] - o[0]) * q[1], o[1] + (a[1] - o[1]) * q[0] + (b[1] - o[1]) * q[1]];
       for (const f of t.transportation || []) {
@@ -223,6 +252,7 @@ class Shore {
           for (let i = 0; i < L.length - 1; i++) {
             const p = L[i], q = L[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < .5) continue; const dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l;
             if (c !== 'rail') { for (; left < l; left += 38) { const X = p[0] + dx * left - dz * w * .6, Z = p[1] + dz * left + dx * w * .6, k = this.near.pick(this.near.K, X, Z); if (Math.hypot(X, Z) < SIZE * .9 && (bridge || k === LAND.town || k === LAND.road) && lamps.length < 7200) lamps.push(X, bridge ? 17 + 6 : Math.max(.4, this.h(X, Z)) + 7, Z); } left -= l; }
+            if (bridge && this.tver && c !== 'rail' && TV.bridges.some(B => { const g = tverGeo(this.f, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2), u = [B.b[0] - B.a[0], B.b[1] - B.a[1]], t = ((g[0] - B.a[0]) * u[0] + (g[1] - B.a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2); return t > -.2 && t < 1.2 && Math.hypot(g[0] - B.a[0] - u[0] * t, g[1] - B.a[1] - u[1] * t) < 30; })) continue;
             if (bridge) {                     // пролёты над водой, опоры через 60 м
               const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, over = Math.max(...[0, .25, .5, .75, 1].map(k => -this.near.at(this.near.D, p[0] + dx * l * k, p[1] + dz * l * k))); if (over < 12 || Math.hypot(mx, mz) > SIZE) continue;
               const box = (cx, cy, cz, sx, sy, sz) => { const h = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(), M = new THREE.Matrix4().makeRotationY(-Math.atan2(dz, dx)).setPosition(cx, cy, cz); h.applyMatrix4(M); deck.push(h); };
@@ -236,9 +266,10 @@ class Shore {
     if (deck.length) this.group.add(new THREE.Mesh(THREE.mergeGeometries(deck), new THREE.MeshStandardMaterial({ color: this.paint === 'snow' ? 0xb4b9be : 0xa5a29a, roughness: .9 })));
     if (lamps.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3)); this.lamps = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex(), size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.7, 1.3, .85), fog: true })); this.lamps.visible = false; this.lamps.frustumCulled = false; this.group.add(this.lamps); }
   }
-  clearOf(x, z, r) { for (let i = 0; i < this.line.length - 1; i++) { const a = this.line[i], b = this.line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r) return false; } return true; }
-  night(k) { if (this.wall) this.wall.emissiveIntensity = k * 1.5; if (this.lamps) { this.lamps.visible = k > .02; this.lamps.material.opacity = k; } }
-  dispose() { this.group.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const n of ['map', 'emissiveMap']) if (o.material[n] && o.material[n] !== glow && !(facade && (o.material[n] === facade.map || o.material[n] === facade.lit))) o.material[n].dispose(); o.material.dispose(); } }); }
+  clearOf(x, z, r) { return this.gap(x, z) > r; }
+  gap(x, z) { const L = this.swim?.length > 3 ? this.swim : this.line; let m = 1e9; for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; }
+  night(k) { for (const m of this.glass || []) m.emissiveIntensity = k * 1.5; if (this.lit) this.lit.value = k * .5; if (this.sign) this.sign.color.setRGB(lerp(.55, 4.2, k), lerp(.02, .28, k), lerp(.015, .14, k)); if (this.lamps) { this.lamps.visible = k > .02; this.lamps.material.opacity = k; } }
+  dispose() { this.group.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const n of ['map', 'emissiveMap']) if (o.material[n] && o.material[n] !== glow && !(facade && Object.values(facade).includes(o.material[n]))) o.material[n].dispose(); o.material.dispose(); } }); }
   // то, что ждёт от берега сборка из игры
   update() { } evening() { } visibility() { }
 }

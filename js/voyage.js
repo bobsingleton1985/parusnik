@@ -112,11 +112,12 @@
     return out;
   }
 
+  const START = 46;             // от причала у «Звезды»: первые метры ближе к правому берегу
   class Voyage {
     constructor(route, depart, fetcher) {
       this.route = route; this.depart = depart; this.get = fetcher; this.wx = new Weather();
-      this.state = { t: depart, s: 0, y: 0, tack: 0, wait: 0 };
-      this.log = [[depart, 0, 0, 0]];     // время, путь, отход от линии, режим
+      this.state = { t: depart, s: 0, y: START, tack: 0, wait: 0 };
+      this.log = [[depart, 0, START, 0]];     // время, путь, отход от линии, режим
     }
     // Судовой журнал: сайт раз в несколько часов сам сохраняет пройденное, и новому гостю не нужно считать путь с первого дня.
     save() { return { v: 1, state: this.state, log: thin(this.log, this.route) }; }
@@ -171,6 +172,12 @@
       const st = { ...this.state }, log = [[st.t, st.s, st.y, 0]]; this.advance(st, Math.min(this.loaded || st.t, st.t + 3.9 * 864e5), log);
       return s => { if (s <= this.state.s) return null; for (let i = 1; i < log.length; i++) if (log[i][1] >= s) { const a = log[i - 1], b = log[i]; return a[0] + (b[0] - a[0]) * (s - a[1]) / (b[1] - a[1] || 1); } return st.t + (s - st.s) / 2.45 * 1e3; };
     }
+    // След яхты в пределах far метров: пройденный и ожидаемый. По нему опоры мостов ставятся в стороне от яхты.
+    trail(far) {
+      const s0 = this.state.s, st = { ...this.state }, out = this.log.filter(l => l[1] > s0 - far).map(l => [l[1], l[2]]), end = Math.min(this.loaded || st.t, st.t + 4 * 36e5); out.push([st.s, st.y]);
+      while (st.t < end && st.s < Math.min(s0 + far, this.route.length)) { this.advance(st, st.t + STEP, [[0, 0, 0, 0]]); out.push([st.s, st.y]); }
+      return out;
+    }
     passed(s) { const L = this.log; for (let i = 1; i < L.length; i++) if (L[i][1] >= s) { const a = L[i - 1], b = L[i]; return a[0] + (b[0] - a[0]) * (s - a[1]) / (b[1] - a[1] || 1); } return null; }
   }
 
@@ -191,6 +198,6 @@
     const j = await r.json(); return (Array.isArray(j) ? j : [j]).map(x => x.hourly);
   }
 
-  const api = { keep, Route, Voyage, Weather, steer, polar, sun, dist, bearing, shift, wrap, openMeteo, KN, D, DEPART: Date.parse('2026-12-26T17:47:00Z') };
+  const api = { keep, Route, Voyage, Weather, steer, polar, sun, dist, bearing, shift, wrap, openMeteo, KN, D, DEPART: Date.parse('2026-12-26T18:20:00Z') };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.VOY = api;
 })(typeof self === 'object' ? self : globalThis);

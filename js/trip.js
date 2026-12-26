@@ -46,7 +46,11 @@ class Trip extends Game {
   label() { } tell() { } say() { } course() { } jibText() { } hud() { } lesson() { } onWatch() { }
   setLock() { } setSit(v) { this.me.sit = v; } setAuto() { this.auto = true; }
   releaseInput() { this.main.release(); this.jibR.release(); }
-  setView(v) { if (v === this.view) return; const was = this.view; this.snap = true; this.lift = 0; this.onboard.mode(v, was); this.view = v; this.look.ty = this.look.y = 0; this.look.tp = LOOK; if (v === 'orb') { this.orb.y = .75; this.orbPsi = this.sim.psi; } }
+  setView(v) { if (v === this.view) return; const was = this.view; this.snap = true; this.lift = 0; this.onboard.mode(v, was); this.view = v; this.look.ty = this.look.y = 0; this.look.tp = LOOK; if (v === 'orb') { this.orbPsi = this.sim.psi; this.orb.y = this.face(); } }
+  // Снаружи смотрим на яхту с кормы, а у «Звезды» так, чтобы кинотеатр был за яхтой.
+  face() {
+    const F = this.frameF; if (!F || !TV.near(F)) return .75; const p = F.xz(TVER.lon - 6 / TVER.kx, TVER.lat - 150 / TVER.ky), dx = this.sim.x - p[0], dz = this.sim.z - p[1]; return Math.hypot(dx, dz) < 480 ? Math.atan2(dx, dz) + this.sim.psi + .2 : .75;
+  }
   input(c) {
     const P = new Map(); let gap = 0;
     c.addEventListener('pointerdown', e => { P.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0; });
@@ -110,13 +114,13 @@ class Trip extends Game {
     this.busy = true;
     try {
       const R = this.voy.route, p = R.place(c.s, c.y), wind = c.go.wx?.wd ?? (c.go.base + 140) % 360, F = new Frame(p[0], p[1], wind), line = []; for (let d = -SIZE * .72; d <= SIZE * .72; d += 25) { const q = c.s + d; if (q >= 0 && q <= R.length) line.push(F.xz(...R.point(q))); }
-      const S = new Shore(F, line, { temp: c.go.wx?.temp ?? 10, snow: c.go.wx?.snow ?? 0, lat: p[1], open: !c.go.river }); await S.build();
+      const S = new Shore(F, line, { temp: c.go.wx?.temp ?? 10, snow: c.go.wx?.snow ?? 0, lat: p[1], open: !c.go.river }); S.swim = this.voy.trail(SIZE * .7).map(q => F.xz(...R.place(q[0], q[1]))); await S.build();
       const old = this.shore, was = this.frameF, sim = this.sim, veil = document.getElementById('veil'); if (!first) { veil.classList.add('on'); await new Promise(r => setTimeout(r, 320)); }
       if (old) { this.scene.remove(old.group); old.dispose(); }
       this.shore = S; this.land = S; this.scene.add(S.group); bedData.set(S.bed); this.water.chart(); this.water.mats = null;
       const turn = was ? (was.wind - F.wind) * RAD : 0; this.frameF = F; this.frameW = F.wind; this.pos = p;
       if (first) { const h = (c.go.course - F.wind) * RAD; sim.reset(0, 0, wrapPi(h)); sim.u = c.go.v; sim.boom = sim.jibA = -Math.sign(wrapPi(-h)) * .5; if (c.go.mode === 'motor' || c.go.mode === 'lock') sim.mainK = sim.jibK = 0; } else sim.psi = wrapPi(sim.psi + turn);
-      const cur = this.track3(), q = F.xz(...R.place(cur.s, cur.y)); sim.x = q[0]; sim.z = q[1]; this.snap = true; this.orbPsi = sim.psi; this.weather(cur.go); this.wxT = 0; this.sinceHeading = 0; veil.classList.remove('on');
+      const cur = this.track3(), q = F.xz(...R.place(cur.s, cur.y)); sim.x = q[0]; sim.z = q[1]; this.snap = true; this.orbPsi = sim.psi; if (first && this.view === 'orb') this.orb.y = this.face(); this.weather(cur.go); this.wxT = 0; this.sinceHeading = 0; veil.classList.remove('on');
     } finally { this.busy = false; }
   }
   // ---------- ход ----------
@@ -159,4 +163,4 @@ class Trip extends Game {
 // Модели людей и голоса грузятся отдельно, чтобы вид открылся быстрее.
 const WARDROBE = { SAILOR: 'js/game/sailor-model.js', PLAYER: 'js/game/player-model.js', SAILOR_COLD: 'js/game/sailor-cold.js', PLAYER_COLD: 'js/game/player-cold.js' };
 const scripts = {};
-function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4pr767'; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }
+function loadScript(u) { return scripts[u] || (scripts[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4qhvk8'; s.onload = ok; s.onerror = () => { delete scripts[u]; no(new Error(u)); }; document.head.append(s); })); }

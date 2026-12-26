@@ -104,13 +104,13 @@
 
   // ---------- борт ----------
   const ORDER = ['world', 'physics', 'sky', 'water', 'spray', 'talk', 'acts', 'face', 'man', 'deck', 'crew', 'skipper', 'boat', 'lines', 'watch', 'lookout', 'quality', 'foley', 'sound', 'onboard', 'game'];
-  const put = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4pr767'; s.async = false; s.onload = ok; s.onerror = () => no(new Error(u)); document.head.append(s); });
+  const put = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4qhvk8'; s.async = false; s.onload = ok; s.onerror = () => no(new Error(u)); document.head.append(s); });
   let boarding = false;
   async function board() {
     if (boarding) return; boarding = true; document.body.classList.add('boarding'); $('fail').hidden = true;
     let ac = trip?.ac || null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { }
     try {
-      if (!trip) { await Promise.all([put('js/game/three.js'), ...ORDER.map(n => put(`js/game/${n}.js`)), put('js/shore.js'), put('js/trip.js')]); trip = Trip.make($('scene'), voy); if (ac) { trip.ac = ac; trip.deckSound = new DeckSound(ac, trip); } put('js/game/moves.js'); put('js/game/voices.js'); }
+      if (!trip) { await Promise.all([put('js/game/three.js'), ...ORDER.map(n => put(`js/game/${n}.js`)), put('js/places.js'), put('js/shore.js'), put('js/trip.js')]); trip = Trip.make($('scene'), voy); if (ac) { trip.ac = ac; trip.deckSound = new DeckSound(ac, trip); } put('js/game/moves.js'); put('js/game/voices.js'); }
       document.body.classList.add('aboard'); await trip.enter(); document.body.classList.remove('boarding'); history.replaceState(null, '', '#bort'); panel();
     } catch (e) { console.error(e); document.body.classList.remove('boarding', 'aboard'); $('fail').hidden = false; trip = trip?.shore ? trip : null; }
     boarding = false;
