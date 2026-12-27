@@ -69,7 +69,7 @@
   }
   let fed = 0;
   async function feed() {
-    fed = Date.now(); try { const j = await (await fetch('data/weather.json', { cache: 'no-cache' })).json(); voy.supply(j); if (j.offset != null) { offset = j.offset; zone = true; } } catch (e) { /* прогноза на сайте нет, спросим погоду сами */ }
+    fed = Date.now(); try { const j = await news('data/weather.json'); voy.supply(j); if (j.offset != null) { offset = j.offset; zone = true; } } catch (e) { /* прогноза на сайте нет, спросим погоду сами */ }
   }
   async function minute() {
     try { if (Date.now() - fed > 3 * 36e5) await feed(); await voy.run(Date.now()); eta = voy.ahead(); map.getSource('track')?.setData(trackLine()); map.getSource('plan')?.setData(planLine()); } catch (e) { console.warn(e); }
@@ -104,7 +104,7 @@
 
   // ---------- борт ----------
   const ORDER = ['world', 'physics', 'sky', 'water', 'spray', 'talk', 'acts', 'face', 'man', 'deck', 'crew', 'skipper', 'boat', 'lines', 'watch', 'lookout', 'quality', 'foley', 'sound', 'onboard', 'saloon', 'game'];
-  const put = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my4wi14q'; s.async = false; s.onload = ok; s.onerror = () => no(new Error(u)); document.head.append(s); });
+  const put = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + '?my5ho2jh'; s.async = false; s.onload = ok; s.onerror = () => no(new Error(u)); document.head.append(s); });
   let boarding = false, seen = null;
   async function board() {
     if (boarding) return; boarding = true; document.body.classList.add('boarding'); $('fail').hidden = true;
@@ -120,7 +120,7 @@
   // ---------- запуск ----------
   async function start() {
     route = new VOY.Route(await (await fetch('data/route.json')).json()); voy = new VOY.Voyage(route, DEPART, VOY.openMeteo);
-    try { voy.restore(await (await fetch('data/log.json', { cache: 'no-cache' })).json()); } catch (e) { /* журнала ещё нет */ }
+    try { voy.restore(await news('data/log.json')); } catch (e) { /* журнала ещё нет */ }
     await feed();
     let ok = true; try { await voy.run(Date.now()); eta = voy.ahead(); } catch (e) { ok = false; console.warn(e); }
     const c = live(), p = route.place(c.s, c.y); pal = null; theme(p);
